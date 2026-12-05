@@ -315,6 +315,9 @@
     cursor: pointer;
   }
   .tick:hover { height: 12px; top: 0; filter: brightness(1.25); }
+  .tick.range { transform: none; min-width: 4px; opacity: .85; }
+  .range-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
+  #rangeStatus { color: var(--muted); font-size: 12px; }
   .button-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .button-row .sep { width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
   #rate { width: 84px; padding: 6px 7px; }
@@ -426,6 +429,8 @@
   }
   .modal {
     width: min(520px, 100%);
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
     background: var(--panel);
     border: 1px solid #394359;
     border-radius: 14px;
@@ -586,6 +591,12 @@
         <span id="volumeLabel">100%</span>
         <button id="fullBtn" title="Fullscreen (F)">⛶</button>
       </div>
+      <div class="range-controls">
+        <button id="rangeStartBtn" title="Set range start (B)">Set start (B)</button>
+        <button id="rangeEndBtn" title="Set range end and add a note (N)">Set end (N)</button>
+        <button id="rangeClearBtn" class="hidden">Clear range start</button>
+        <span id="rangeStatus" role="status" aria-live="polite"></span>
+      </div>
     </div>
 
     <div class="settings">
@@ -628,6 +639,14 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h3 id="modalTitle">Add marker</h3>
     <div class="sub mono" id="modalTc">00:00:00:00</div>
+    <div class="row">
+      <label class="field">Start timecode
+        <input id="mStart" class="mono" type="text" spellcheck="false">
+      </label>
+      <label class="field">End timecode (optional)
+        <input id="mEnd" class="mono" type="text" spellcheck="false" placeholder="Point marker">
+      </label>
+    </div>
     <label class="field">Title (optional)
       <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
     </label>
@@ -669,7 +688,7 @@
 <div id="converterBackdrop" class="modal-backdrop hidden">
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="converterTitle">
     <h3 id="converterTitle">CSV → Markerbox paste</h3>
-    <p class="sub">Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, duration, color, type, name, comment.</p>
+    <p class="sub">Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, end time, color, type, name, comment.</p>
     <div class="converter-row">
       <button id="csvPickBtn">Choose CSV file</button>
       <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hidden">
@@ -748,6 +767,7 @@
       <p class="hint">These keys work even after clicking a button, the speed menu or a slider, so <kbd>Space</kbd> always plays.</p>
       <div class="shortcut-grid">
         <span><kbd>M</kbd></span><span>Pause and add a note at this frame</span>
+        <span><kbd>B</kbd> / <kbd>N</kbd></span><span>Set range start / end and add a note</span>
         <span><kbd>Space</kbd> / <kbd>K</kbd></span><span>Play / pause (single-click the video too)</span>
         <span><kbd>J</kbd> / <kbd>L</kbd></span><span>Back / forward by the seek jump (3 s by default)</span>
         <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Left / right: step one frame when paused; seek while playing (Shift = 1 s)</span>
@@ -769,7 +789,7 @@
       <h4>Convert an existing CSV for Markerbox on Mac</h4>
       <p>Click <strong>CSV → Markerbox paste…</strong> to import a CSV made by MarkerNote, convert it to Markerbox's text-area format, then click <strong>Copy for Markerbox</strong> and paste it into Markerbox on your Mac. It reads our Premiere CSV, TSV, comma CSV, UTF-8 and UTF-16 files.</p>
       <h4>Into Premiere Pro with Markerbox</h4>
-      <p><strong>Option A — paste (recommended).</strong> Set the fps above to your sequence fps. Click <em>Copy for Markerbox</em>. In Premiere, open the Markerbox panel, paste into its text area and run the import. Columns are sent in Markerbox’s documented order: time, duration, color, type, name, comment.</p>
+      <p><strong>Option A — paste (recommended).</strong> Set the fps above to your sequence fps. Click <em>Copy for Markerbox</em>. In Premiere, open the Markerbox panel, paste into its text area and run the import. Columns are sent in Markerbox’s documented order: time, end time, color, type, name, comment.</p>
       <p><strong>Option B — CSV.</strong> Export <em>Premiere CSV — for Markerbox re-import</em>, then in Markerbox click <em>Re-import Adobe Premiere Pro markers</em>. The file mimics Premiere’s own marker export (tab-separated, UTF-16LE with BOM). The <em>.tsv</em> and <em>JSON</em> exports are not for re-import.</p>
       <p><strong>Mac caveat:</strong> Markerbox’s own development notes say that, due to Premiere’s encoding, re-importing Premiere markers may not work on a Mac. If re-import fails even after the error-3 steps below, use <strong>Option A (copy/paste)</strong> — it is the reliable route. To tell whether the problem is your file or Markerbox, export a marker from Premiere itself (File → Export → Markers) and try re-importing that native file: if the native file also fails, the issue is Markerbox/Premiere on your Mac, not MarkerNote.</p>
       <p><strong>Seeing “cannot read the file (error code 3)”?</strong> This is a known Markerbox/macOS file-picker issue, not a bad export. You have two easy options:</p>
@@ -876,6 +896,7 @@
     if (drop) {
       const dropFrames = nominal === 60 ? 4 : 2;
       const totalMinutes = h * 60 + m;
+      if (m % 10 !== 0 && s === 0 && f < dropFrames) return null;
       frames -= dropFrames * (totalMinutes - Math.floor(totalMinutes / 10));
     }
     return frames;
@@ -934,6 +955,8 @@
   let dialogMode = "new";
   let editingId = null;
   let dialogTime = 0;
+  let pendingRangeStart = null;
+  let dialogFromRange = false;
   let wasPlaying = false;
   let toastTimer = null;
 
@@ -978,6 +1001,7 @@
     const info = fpsInfo();
     const parsed = tcToFrames(state.startTC, info.nominal, info.drop);
     offsetFrames = parsed == null ? 0 : parsed;
+    updateRangeStatus();
   }
 
   function hash(str) {
@@ -1528,6 +1552,8 @@
   }
 
   function applyProject(project) {
+    pendingRangeStart = null;
+    updateRangeStatus();
     state.projectId = project.id;
     state.projectName = project.name || defaultProjectName(project.videoName);
     state.videoName = project.videoName || "";
@@ -1654,6 +1680,7 @@
     return {
       id: String(m.id || uid()),
       time: +m.time,
+      endTime: m.endTime != null && Number.isFinite(+m.endTime) && +m.endTime > +m.time ? +m.endTime : null,
       title: String(m.title || ""),
       note: String(m.note || ""),
       color: clamp(+m.color || 0, 0, 7),
@@ -1800,15 +1827,38 @@
     showPlaybackOverlay(direction < 0 ? "◀" : "▶", t("Frame") + " " + tcAt(video.currentTime));
   }
 
-  function openMarkerDialog(marker) {
+  function updateRangeStatus() {
+    $("#rangeClearBtn").classList.toggle("hidden", pendingRangeStart == null);
+    $("#rangeStatus").textContent = pendingRangeStart == null ? t("No range start set") : t("Range start:") + " " + tcAt(pendingRangeStart);
+  }
+
+  function setRangeStart() {
+    if (!video.src) return toast("Open a video first");
+    if (video.readyState < 1) return toast("Wait for the video to load");
+    pendingRangeStart = video.currentTime;
+    updateRangeStatus();
+  }
+
+  function setRangeEnd() {
+    if (!video.src) return toast("Open a video first");
+    if (video.readyState < 1) return toast("Wait for the video to load");
+    if (pendingRangeStart == null) return toast("Set a range start first");
+    if (Math.round(video.currentTime * fpsInfo().actual) <= Math.round(pendingRangeStart * fpsInfo().actual)) {
+      return toast("Range end must be at least one frame after the start");
+    }
+    openMarkerDialog(null, { start: pendingRangeStart, end: video.currentTime });
+  }
+
+  function openMarkerDialog(marker, range) {
     if (!video.src) return toast("Open a video first");
     if (video.readyState < 1) return toast("Wait for the video to load");
     dialogMode = marker ? "edit" : "new";
     editingId = marker ? marker.id : null;
+    dialogFromRange = !!range;
     if (!marker) {
       wasPlaying = !video.paused;
       video.pause();
-      dialogTime = video.currentTime;
+      dialogTime = range ? range.start : video.currentTime;
       mTitle.value = "";
       mNote.value = "";
       mColor.value = "4";
@@ -1823,7 +1873,11 @@
       mType.value = marker.type;
       $("#modalTitle").textContent = t("Edit marker");
     }
-    $("#modalTc").textContent = tcAt(dialogTime) + "  ·  " + dialogTime.toFixed(3) + " s";
+    const endTime = range ? range.end : marker && marker.endTime;
+    $("#mStart").value = tcAt(dialogTime);
+    $("#mEnd").value = endTime != null ? tcAt(endTime) : "";
+    $("#modalTc").textContent = endTime != null ? tcAt(dialogTime) + " → " + tcAt(endTime) : tcAt(dialogTime);
+
     mResume.checked = state.resume;
     mResume.parentElement.classList.toggle("hidden", dialogMode === "edit");
     modalBackdrop.classList.remove("hidden");
@@ -1839,9 +1893,23 @@
   function saveMarker() {
     const title = mTitle.value.trim();
     const note = mNote.value.trim();
+    const info = fpsInfo();
+    const startFrame = tcToFrames($("#mStart").value.trim(), info.nominal, info.drop);
+    const endText = $("#mEnd").value.trim();
+    const endFrame = endText ? tcToFrames(endText, info.nominal, info.drop) : null;
+    const maxFrame = Math.round(duration() * info.actual) + offsetFrames;
+    if (startFrame == null || startFrame < offsetFrames || startFrame > maxFrame ||
+        (endText && (endFrame == null || endFrame <= startFrame || endFrame > maxFrame))) {
+      toast("Enter valid timecodes within the video; range end must be after start");
+      return;
+    }
+    const start = (startFrame - offsetFrames) / info.actual;
+    const end = endText ? (endFrame - offsetFrames) / info.actual : null;
     if (dialogMode === "edit") {
       const marker = state.markers.find((m) => m.id === editingId);
       if (marker) {
+        marker.time = start;
+        marker.endTime = end;
         marker.title = title;
         marker.note = note;
         marker.color = +mColor.value;
@@ -1852,7 +1920,8 @@
     } else {
       const newMarker = {
         id: uid(),
-        time: dialogTime,
+        time: start,
+        endTime: end,
         title,
         note,
         color: +mColor.value,
@@ -1861,8 +1930,9 @@
       };
       state.markers.push(newMarker);
       state.selectedMarkerId = newMarker.id;
-      toast("Marker added at " + tcAt(dialogTime));
+      toast("Marker added at " + tcAt(start));
     }
+    if (dialogFromRange) { pendingRangeStart = null; updateRangeStatus(); }
     saveSession();
     renderMarkers();
     if (state.selectedMarkerId) {
@@ -1920,7 +1990,7 @@
       top.className = "m-top";
       const tc = document.createElement("span");
       tc.className = "m-tc mono";
-      tc.textContent = tcAt(m.time);
+      tc.textContent = tcAt(m.time) + (m.endTime != null && m.endTime > m.time ? " → " + tcAt(m.endTime) : "");
       const dot = document.createElement("span");
       dot.className = "m-dot";
       dot.style.background = COLORS[m.color] || COLORS[0];
@@ -1982,6 +2052,10 @@
       const tick = document.createElement("span");
       tick.className = "tick" + (m.id === state.selectedMarkerId ? " selected" : "");
       tick.dataset.id = m.id;
+      if (m.endTime != null && m.endTime > m.time) {
+        tick.classList.add("range");
+        tick.style.width = Math.max(0, (Math.min(m.endTime, d) - m.time) / d * 100) + "%";
+      }
       tick.style.left = clamp(m.time / d * 100, 0, 100) + "%";
       tick.style.background = COLORS[m.color] || COLORS[0];
       tick.title = tcAt(m.time) + " — " + markerName(m, index) + " (double-click to edit)";
@@ -2014,12 +2088,15 @@
 
   function buildPremiereTSV() {
     const info = fpsInfo();
-    const zero = framesToTC(0, info.nominal, info.drop);
     const rows = [["Marker Name", "Description", "In", "Out", "Duration", "Marker Type"]];
     sortedMarkers().forEach((m, index) => {
       const tc = framesToTC(Math.round(m.time * info.actual) + offsetFrames, info.nominal, info.drop);
       const fields = markerFields(m, index);
-      rows.push([clean(fields.name), clean(fields.description), tc, tc, zero, m.type || "Comment"]);
+      const startFrame = Math.round(m.time * info.actual);
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.max(startFrame, Math.round(m.endTime * info.actual)) : startFrame;
+      const outTC = framesToTC(endFrame + offsetFrames, info.nominal, info.drop);
+      const durationTC = framesToTC(endFrame - startFrame, info.nominal, info.drop);
+      rows.push([clean(fields.name), clean(fields.description), tc, outTC, durationTC, m.type || "Comment"]);
     });
     return rows.map((r) => r.join("\t")).join("\r\n") + "\r\n";
   }
@@ -2030,14 +2107,17 @@
 
   function buildMarkerboxTSVFor(project) {
     const info = FPS[project.fpsKey] || FPS["25"];
-    const zero = framesToTC(0, info.nominal, info.drop);
     const parsedOffset = tcToFrames(project.startTC || "00:00:00:00", info.nominal, info.drop);
     const offset = parsedOffset == null ? 0 : parsedOffset;
     const markers = Array.isArray(project.markers) ? project.markers.slice().sort((a, b) => a.time - b.time) : [];
     const rows = markers.map((m, index) => {
       const tc = framesToTC(Math.round(m.time * info.actual) + offset, info.nominal, info.drop);
       const fields = markerFields(m, index);
-      return [tc, zero, String(m.color), m.type || "Comment", clean(fields.name), clean(fields.description)].join("\t");
+      // Use an absolute end time for every row, including point markers. Markerbox
+      // accepts end times in its second column; a point has identical in/out.
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.max(Math.round(m.time * info.actual), Math.round(m.endTime * info.actual)) : Math.round(m.time * info.actual);
+      const endTC = framesToTC(endFrame + offset, info.nominal, info.drop);
+      return [tc, endTC, String(m.color), m.type || "Comment", clean(fields.name), clean(fields.description)].join("\t");
     });
     return rows.length ? rows.join("\r\n") + "\r\n" : "";
   }
@@ -2133,13 +2213,22 @@
       type: findCol(["marker type", "type"]),
       color: findCol(["color", "colour"])
     };
-    const hasHeader = col.name >= 0 || col.in >= 0 || col.description >= 0 || col.type >= 0;
+    const hasHeader = !parseCsvTime(table[0][0]) && (col.name >= 0 || col.in >= 0 || col.description >= 0 || col.type >= 0);
     const dataRows = hasHeader ? table.slice(1) : table;
     if (!hasHeader) col = { name: 4, description: 5, in: 0, out: -1, duration: 1, type: 3, color: 2 };
 
     const rows = [];
     let skipped = 0;
     const timeAt = (row, index) => parseCsvTime(index >= 0 ? row[index] : "");
+    const info = fpsInfo();
+    const asFrames = (tc) => tc ? tcToFrames(tc, info.nominal, info.drop) : null;
+    // Headerless Markerbox files may have either durations or absolute ends.
+    // Match Markerbox's whole-column rule, then emit absolute ends consistently.
+    const secondIsEnd = !hasHeader && dataRows.every((row) => {
+      const start = asFrames(timeAt(row, col.in));
+      const second = asFrames(timeAt(row, col.duration));
+      return start == null || second == null || second >= start;
+    });
     dataRows.forEach((row) => {
       if (!row || row.every((cell) => !String(cell).trim())) return;
       let inTC = timeAt(row, col.in);
@@ -2150,13 +2239,19 @@
       if (!inTC) { skipped++; return; }
       const outTC = timeAt(row, col.out);
       const durTC = timeAt(row, col.duration);
-      const durationTC = (outTC && outTC !== inTC) ? outTC : (durTC && durTC !== inTC ? durTC : framesToTC(0, fpsInfo().nominal, fpsInfo().drop));
+      const inFrame = asFrames(inTC);
+      let endFrame = inFrame;
+      if (outTC && asFrames(outTC) != null && asFrames(outTC) >= inFrame) endFrame = asFrames(outTC);
+      else if (durTC && asFrames(durTC) != null) {
+        endFrame = secondIsEnd ? Math.max(inFrame, asFrames(durTC)) : inFrame + asFrames(durTC);
+      }
+      const endTC = framesToTC(endFrame, info.nominal, info.drop);
       const color = colorNameToIndex(col.color >= 0 ? row[col.color] : "");
       let type = String(col.type >= 0 ? row[col.type] || "" : "").trim();
       if (!["Comment", "Chapter", "Segmentation", "Web Link"].includes(type)) type = "Comment";
       const name = clean(col.name >= 0 ? row[col.name] : "");
       const description = clean(col.description >= 0 ? row[col.description] : "");
-      rows.push([inTC, durationTC, String(color), type, name, description].join("\t"));
+      rows.push([inTC, endTC, String(color), type, name, description].join("\t"));
     });
     if (!rows.length) return { rows: [], error: "No rows with a valid time were found" };
     return { rows, skipped };
@@ -2273,7 +2368,7 @@
       toast("Copied! Paste into Markerbox’s text area in Premiere Pro");
     } catch (e) {
       const ta = document.createElement("textarea");
-      ta.value = normalized;
+      ta.value = text;
       ta.style.position = "fixed";
       ta.style.opacity = "0";
       document.body.appendChild(ta);
@@ -2451,7 +2546,7 @@
       !$("#projectsBackdrop").classList.contains("hidden");
   }
 
-  const GLOBAL_KEYS = [" ", "k", "m", "f"];
+  const GLOBAL_KEYS = [" ", "k", "m", "b", "n", "f"];
 
   function handleGlobalShortcut(e) {
     if (!modalBackdrop.classList.contains("hidden")) {
@@ -2467,7 +2562,7 @@
     const key = e.key === " " ? " " : e.key.toLowerCase();
     const isGlobal = GLOBAL_KEYS.includes(key) || e.code === "Space";
     const isArrow = ["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key);
-    if (isArrow && anyDialogOpen()) return;
+    if (anyDialogOpen()) return;
 
     // A focused button/menu must not swallow Space, K, M or F.
     if (target && target.tagName === "SELECT") {
@@ -2495,6 +2590,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (key === "m") { e.preventDefault(); dropFocus(target); openMarkerDialog(null); }
+    else if (key === "b") { e.preventDefault(); dropFocus(target); setRangeStart(); }
+    else if (key === "n") { e.preventDefault(); dropFocus(target); setRangeEnd(); }
     else if (e.code === "Space" || key === "k") { e.preventDefault(); dropFocus(target); togglePlay(); }
     else if (key === "j") seekBy(-state.seekStep);
     else if (key === "l") seekBy(state.seekStep);
@@ -2547,6 +2644,9 @@
   $("#frameFwdBtn").addEventListener("click", () => stepFrame(1));
   $("#slowerBtn").addEventListener("click", () => bumpRate(-1));
   $("#fasterBtn").addEventListener("click", () => bumpRate(1));
+  $("#rangeStartBtn").addEventListener("click", setRangeStart);
+  $("#rangeEndBtn").addEventListener("click", setRangeEnd);
+  $("#rangeClearBtn").addEventListener("click", () => { pendingRangeStart = null; updateRangeStatus(); });
   $("#addBtn").addEventListener("click", () => openMarkerDialog(null));
   $("#addBtn2").addEventListener("click", () => openMarkerDialog(null));
   $("#saveMarker").addEventListener("click", saveMarker);
@@ -2831,6 +2931,7 @@
     i18n.setLanguage(language);
     try { localStorage.setItem("markernote:appearance", JSON.stringify({ theme, language })); } catch (e) { /* ignore */ }
     updateFolderUI();
+    updateRangeStatus();
     markSaved(false);
     renderMarkers();
     renderProjects();

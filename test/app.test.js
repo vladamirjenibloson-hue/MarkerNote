@@ -241,3 +241,111 @@ test('left and right step frames while paused and seek while playing', async () 
   key('ArrowRight'); near(before);
   w.close();
 });
+
+test('range shortcuts, editable boundaries, mixed Markerbox exports and project persistence', async () => {
+  const projects = new Map(); let savedTSV = '';
+  const selected = { name: 'clip.mp4', size: 123, lastModified: 1234, path: '/videos/clip.mp4', src: 'markernote://video/one' };
+  const desktop = {
+    listProjects: async () => [...projects.values()],
+    saveProject: async (p, tsv) => { projects.set(p.id, structuredClone(p)); savedTSV = tsv; return structuredClone(p); },
+    deleteProject: async p => projects.delete(p.id),
+    pickVideo: async () => selected,
+    openVideo: async () => selected
+  };
+  const w = setup(desktop); await settle();
+  const d = w.document, click = id => d.getElementById(id).click();
+  let copied = ''; Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async s => { copied = s; } } });
+  click('openBtn'); await settle();
+  const video = d.getElementById('video');
+  Object.defineProperty(video, 'readyState', { value: 4 });
+  Object.defineProperty(video, 'duration', { value: 100 });
+  const key = (k, target = d.body, options = {}) => { const e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...options }); target.dispatchEvent(e); return e; };
+  change(w, 'startTC', '01:00:00:00');
+  key('n'); assert.match(d.getElementById('toast').textContent, /start first/);
+  video.currentTime = 10; key('b');
+  assert.match(d.getElementById('rangeStatus').textContent, /01:00:10:00/);
+  video.currentTime = 9; key('n');
+  assert.match(d.getElementById('toast').textContent, /after the start/);
+  video.currentTime = 10.01; key('n');
+  assert.match(d.getElementById('toast').textContent, /after the start/);
+  video.currentTime = 15; key('n');
+  assert.equal(d.getElementById('mStart').value, '01:00:10:00');
+  assert.equal(d.getElementById('mEnd').value, '01:00:15:00');
+  click('cancelMarker'); assert.match(d.getElementById('rangeStatus').textContent, /01:00:10:00/);
+  key('n'); d.getElementById('mTitle').value = 'Range'; click('saveMarker');
+  assert.equal(d.getElementById('rangeStatus').textContent, 'No range start set');
+  assert.match(d.querySelector('.m-tc').textContent, /01:00:10:00 → 01:00:15:00/);
+  assert.ok(d.querySelector('.tick.range')); assert.equal(d.querySelector('.tick.range').style.width, '5%');
+  video.currentTime = 20; key('m'); d.getElementById('mTitle').value = 'Point'; click('saveMarker');
+  click('copyBtn'); await settle();
+  assert.equal(copied, '01:00:10:00\t01:00:15:00\t4\tComment\tRange\t\r\n01:00:20:00\t01:00:20:00\t4\tComment\tPoint\t\r\n');
+  click('saveBtn'); await settle();
+  assert.equal(savedTSV, copied);
+  assert.equal([...projects.values()][0].markers[0].endTime, 15);
+  // An invalid boundary does not close the editor or damage the marker.
+  d.querySelector('.marker button').click(); d.getElementById('mEnd').value = '01:00:09:00'; click('saveMarker');
+  assert.equal(d.getElementById('modalBackdrop').classList.contains('hidden'), false);
+  d.getElementById('mEnd').value = '01:00:16:00'; click('saveMarker');
+  click('saveBtn'); await settle();
+  assert.equal([...projects.values()][0].markers[0].endTime, 16);
+  click('projectsBtn'); d.querySelector('.project-actions button').click(); await settle();
+  assert.match(d.querySelector('.m-tc').textContent, /01:00:16:00/);
+  // Inputs and other dialogs must not trigger B/N.
+  key('b', d.getElementById('currentTimeInput'));
+  assert.equal(d.getElementById('rangeStatus').textContent, 'No range start set');
+  click('projectsBtn'); key('b'); click('projectsClose');
+  assert.equal(d.getElementById('rangeStatus').textContent, 'No range start set');
+  click('rangeStartBtn'); assert.match(d.getElementById('rangeStatus').textContent, /Range start/);
+  click('rangeClearBtn'); assert.equal(d.getElementById('rangeStatus').textContent, 'No range start set');
+  change(w, 'languageSelect', 'ar'); assert.equal(d.getElementById('rangeStartBtn').textContent, 'تحديد البداية (B)');
+  change(w, 'languageSelect', 'so'); assert.equal(d.getElementById('rangeStartBtn').textContent, 'Deji bilowga (B)');
+  w.close();
+});
+
+test('Premiere CSV and converter preserve range end times and legacy points', async () => {
+  const w = setup(); await settle(); const d = w.document;
+  let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; };
+  w.HTMLAnchorElement.prototype.click = function() {};
+  const video = d.getElementById('video'); video.src = 'blob:video';
+  Object.defineProperty(video, 'readyState', { value: 4 }); Object.defineProperty(video, 'duration', { value: 100 });
+  const click = id => d.getElementById(id).click();
+  video.currentTime = 10; click('rangeStartBtn'); video.currentTime = 15; click('rangeEndBtn');
+  d.getElementById('mTitle').value = 'Range'; click('saveMarker');
+  video.currentTime = 20; click('addBtn'); d.getElementById('mTitle').value = 'Point'; click('saveMarker');
+  click('exportBtn');
+  const csv = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob, 'utf-16le'); });
+  assert.match(csv, /Range\t\t00:00:10:00\t00:00:15:00\t00:00:05:00\tComment/);
+  assert.match(csv, /Point\t\t00:00:20:00\t00:00:20:00\t00:00:00:00\tComment/);
+  click('converterBtn'); d.getElementById('csvInput').value = csv; click('convertBtn');
+  const rows = d.getElementById('csvOutput').value.trim().split('\n');
+  assert.match(rows[0], /^00:00:10:00\t00:00:15:00/); assert.match(rows[1], /^00:00:20:00\t00:00:20:00/);
+  d.getElementById('csvInput').value = '00:00:20:00\t00:00:00:00\t4\tComment\tOld point\t'; click('convertBtn');
+  assert.match(d.getElementById('csvOutput').value, /^00:00:20:00\t00:00:20:00/);
+  w.close();
+});
+
+test('JSON round-trip retains ranges, legacy markers and rejects invalid drop-frame boundaries', async () => {
+  const w = setup(); await settle(); const d = w.document;
+  const video = d.getElementById('video'); video.src = 'blob:video';
+  Object.defineProperty(video, 'readyState', { value: 4 }); Object.defineProperty(video, 'duration', { value: 200 });
+  const click = id => d.getElementById(id).click();
+  let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
+  change(w, 'fps', '29.97df');
+  video.currentTime = 60; click('rangeStartBtn'); video.currentTime = 70; click('rangeEndBtn');
+  d.getElementById('mEnd').value = '00:01:00;00'; click('saveMarker');
+  assert.equal(d.getElementById('modalBackdrop').classList.contains('hidden'), false);
+  d.getElementById('mEnd').value = '00:01:10;00'; click('saveMarker');
+  change(w, 'exportFormat', 'json'); click('exportBtn');
+  const json = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob); });
+  const data = JSON.parse(json); assert.equal(data.markers.length, 1); assert.ok(data.markers[0].endTime > data.markers[0].time);
+  data.markers.push({ id: 'legacy', time: 4, title: 'Legacy', note: '', color: 4, type: 'Comment' });
+  const file = new w.File([JSON.stringify(data)], 'backup.json', { type: 'application/json' });
+  const input = d.getElementById('importFile'); Object.defineProperty(input, 'files', { value: [file] });
+  input.dispatchEvent(new w.Event('change', { bubbles: true })); await settle();
+  assert.equal(d.querySelectorAll('.marker').length, 2); assert.equal(d.querySelectorAll('.tick.range').length, 1);
+  change(w, 'exportFormat', 'json'); click('exportBtn');
+  const restored = JSON.parse(await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob); }));
+  assert.equal(restored.markers.find(m => m.id === 'legacy').endTime, null);
+  assert.ok(restored.markers.find(m => m.id !== 'legacy').endTime > 60);
+  w.close();
+});

@@ -64,6 +64,16 @@ Click the current timecode on the left of the timeline, type a position, and pre
 
 If **Resume playback after saving** is checked and the video was playing before you opened a new marker, playback resumes after saving.
 
+### Mark a range
+
+1. At the beginning of the section, press **B** or click **Set start (B)**. The selected start appears below the player; playback can continue.
+2. Move to the end and press **N** or click **Set end (N)**. The end must be at least one sequence frame after the start.
+3. Add a title and note, then save. The range appears as a colored span on the timeline and its start and end appear in the marker list.
+
+Press B again to replace the pending start, or click **Clear range start** to discard it. Cancelling the note window keeps the start so you can try another end. A pending start is temporary and is cleared when switching projects. **M** still creates a point marker independently. To adjust a saved marker, choose **Edit** and change its start or optional end timecode; clear the end to make it a point marker.
+
+The selected sequence frame rate determines the displayed and exported frame boundaries; variable-rate or mismatched source video may not align exactly with source frames. The screenshots above show an earlier layout without the range controls.
+
 ## 5. Review, edit, and delete markers
 
 ![Numbered highlights on a saved marker, Copy for Markerbox, export controls, and sequence settings](docs/images/annotated/04-saved-marker-and-export.png)
@@ -101,7 +111,7 @@ MarkerNote creates data for **Markerbox**; it does not send markers directly to 
 
 ### Recommended: copy and paste
 
-1. Click **Copy for Markerbox** in the lower-right panel.
+1. Click **Copy for Markerbox** in the lower-right panel. For ranges, the pasted rows include the start and end timecodes; point markers have matching start and end.
 2. In Premiere Pro, open the Markerbox panel and its text-area import.
 3. Paste the copied text and run the import in Markerbox.
 
