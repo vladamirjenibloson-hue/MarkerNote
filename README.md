@@ -2,7 +2,30 @@
 
 A small, offline video-note app that turns the **M** key into Premiere Pro markers through [Markerbox](https://markerbox.pro/).
 
-## Quick start (project folders in `output/`)
+For step-by-step instructions and screenshots, see the [English user manual](manual.md).
+
+## Desktop app (no Python required)
+
+Download a build from the GitHub Releases page. Windows has an installer and a portable `.exe`; macOS has a `.dmg` and `.zip`; Linux has an AppImage. The builds are currently unsigned: macOS and Windows may warn before opening them. The macOS build must be signed and notarized with an Apple Developer account to avoid Gatekeeper warnings. Linux AppImages may need executable permission and FUSE support.
+
+The desktop app keeps project folders in `Documents/MarkerNote/output/`. It saves the selected video's **absolute local path** in `project.json` and `video.txt`, and opens it when you select the project. If it has moved or is inaccessible, choose **Relink**. The video itself is not copied or uploaded. These paths can reveal local folder names if you share a project folder; export JSON markers instead if that matters. Moving an existing project folder from the browser/server version to this location is possible, but older projects need to be relinked once. JSON import restores markers into an open project; it is not a complete project-folder migration.
+
+Choose the light/dark theme and English, العربية, or Soomaali in the header. Preferences are saved locally on that device. Different browsers and the desktop app have separate settings and storage.
+
+### Build from source
+
+Node.js 22 and npm are needed to build, but **not** to run the packaged application:
+
+```bash
+npm ci
+npm test
+npm start
+npm run dist -- --linux --publish never  # or --mac / --win on that operating system
+```
+
+GitHub Actions builds each OS on its own runner; downloadable artifacts are attached to the workflow run. A push commit containing `[draft-release]` also assembles a draft prerelease after all builds succeed; publish it only after testing on all platforms. Unsigned builds are for testing/distribution at the user's discretion. Playback depends on codecs available in Electron/Chromium, so not every video (especially H.265, MXF or MKV) will play on every platform. Convert to H.264 MP4 if needed.
+
+## Browser quick start (project folders in `output/`)
 
 Run the included server from this folder:
 
@@ -42,23 +65,26 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 ## Taking notes
 
 1. Click **Open video** (or drop a video onto the window). This creates a **project** for that video and restores it automatically next time.
-2. If you want to continue an older project, click **Projects** and use **Open / re-link** to choose the video file. The same video file reopens its existing project without duplicates.
-2. Watch normally. Useful keys:
+2. Click **Projects** and **Open** to restore a video. On the desktop, the original path is remembered. In supported browsers (typically Chrome/Edge in a secure context), a file handle is remembered, although the browser may ask for access again. If access is denied, the file moved, the browser cannot persist handles, or this is an older project, choose **Relink** and select the file once. The same video reopens its existing project without duplicates.
+3. Watch normally. Useful keys:
    - **M** — pause and add a note at the current frame
 
    These keys keep working after you click a button, choose a speed from the menu or drag the volume — the control does not steal the next Space.
    - **Space / K** — play/pause; a single click on the video also toggles playback
    - **J / L** — back/forward by the seek jump (3 s by default)
-   - **← / →** — back/forward by the seek jump (**Shift** = 1 s)
+   - **← / →** — back/forward by the seek jump; hold to keep seeking (**Shift** = 1 s)
    - **, / .** — previous/next frame (pauses playback)
-   - **[ / ]** or **↓ / ↑** — slower/faster
+   - **↓ / ↑** — decrease/increase volume by 5% (hold to repeat; **Shift** = 1%)
+   - **[ / ]** — slower/faster
    - **\\** — reset speed to 1×
    - **F** — real fullscreen (double-click the video also works). Only the video shows; the seek bar and buttons fade away while playing and return when you move the mouse or press a key. The note window still works in fullscreen.
 3. Press **Enter** to save the note, **Shift+Enter** for a new line, **Esc** to cancel.
 4. **Click** a marker to select/highlight it and jump to it. **Double-click** a marker to reopen the note editor. Markers also appear on the exact seek-bar track.
 5. Notes, fps, start timecode, volume, speed and the current playhead are saved automatically in the project, inside its folder in `output/`. Use **Save** or **Ctrl/Cmd+S** to force a save, and **Projects** to rename/delete/re-link. Export a JSON backup to move work between browsers.
 
-The **Seek jump** setting controls how far J/L and the arrow buttons move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
+Small on-video overlays briefly show playback, speed, and volume changes, including in fullscreen.
+
+The **Seek jump** setting controls how far J/L and the left/right arrow keys move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.
 
