@@ -2,6 +2,8 @@
 
 A small, offline video-note app that turns the **M** key into Premiere Pro markers through [Markerbox](https://markerbox.pro/).
 
+For step-by-step instructions and screenshots, see the [English user manual](manual.md).
+
 ## Desktop app (no Python required)
 
 Download a build from the GitHub Releases page. Windows has an installer and a portable `.exe`; macOS has a `.dmg` and `.zip`; Linux has an AppImage. The builds are currently unsigned: macOS and Windows may warn before opening them. The macOS build must be signed and notarized with an Apple Developer account to avoid Gatekeeper warnings. Linux AppImages may need executable permission and FUSE support.
