@@ -52,6 +52,9 @@ jobs:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: draft-release-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -60,10 +63,25 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
-      - name: Create draft prerelease
+      - name: Create or update draft prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           version=$(node -p "require('./package.json').version")
-          gh release create "v${version}" release-assets/* --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "Unsigned test builds for macOS, Windows, and Linux. Test on each platform before publishing. macOS and Windows may show security warnings."
+          tag="v${version}"
+          notes="Unsigned test builds for macOS, Windows, and Linux, built from commit ${GITHUB_SHA}. Test on each platform before publishing. macOS and Windows may show security warnings."
+          # Listing first distinguishes a missing release from an API/permission failure.
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | [.tag_name, .draft] | @tsv')
+          draft=$(printf '%s\n' "$releases" | awk -F '\t' -v tag="$tag" '$1 == tag {print $2}')
+          if [ -n "$draft" ]; then
+            if [ "$draft" != true ]; then
+              echo "::error::Refusing to replace assets on a published release."
+              exit 1
+            fi
+            gh release edit "$tag" --draft --prerelease --title "MarkerNote ${version} (rebuild in progress)" --notes "Rebuild in progress; do not use these files yet."
+            gh release upload "$tag" release-assets/* --clobber
+            gh release edit "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
+          else
+            gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
+          fi
