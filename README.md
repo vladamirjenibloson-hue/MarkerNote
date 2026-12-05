@@ -4,7 +4,7 @@ A small, offline video-note app that turns the **M** key into Premiere Pro marke
 
 ## Desktop app (no Python required)
 
-Download a build from the GitHub Releases page. Windows has an installer and a portable `.exe`; macOS has a `.dmg` and `.zip`; Linux has an AppImage and a `.deb`. The builds are currently unsigned: macOS and Windows may warn before opening them. The macOS build must be signed and notarized with an Apple Developer account to avoid Gatekeeper warnings. Linux AppImages may need executable permission and FUSE support.
+Download a build from the GitHub Releases page. Windows has an installer and a portable `.exe`; macOS has a `.dmg` and `.zip`; Linux has an AppImage. The builds are currently unsigned: macOS and Windows may warn before opening them. The macOS build must be signed and notarized with an Apple Developer account to avoid Gatekeeper warnings. Linux AppImages may need executable permission and FUSE support.
 
 The desktop app keeps project folders in `Documents/MarkerNote/output/`. It saves the selected video's **absolute local path** in `project.json` and `video.txt`, and opens it when you select the project. If it has moved or is inaccessible, choose **Relink**. The video itself is not copied or uploaded. These paths can reveal local folder names if you share a project folder; export JSON markers instead if that matters. Moving an existing project folder from the browser/server version to this location is possible, but older projects need to be relinked once. JSON import restores markers into an open project; it is not a complete project-folder migration.
 
@@ -21,7 +21,7 @@ npm start
 npm run dist -- --linux  # or --mac / --win on that operating system
 ```
 
-GitHub Actions builds each OS on its own runner; downloadable artifacts are attached to the workflow run. Unsigned builds are for testing/distribution at the user's discretion. Playback depends on codecs available in Electron/Chromium, so not every video (especially H.265, MXF or MKV) will play on every platform. Convert to H.264 MP4 if needed.
+GitHub Actions builds each OS on its own runner; downloadable artifacts are attached to the workflow run. A push commit containing `[draft-release]` also assembles a draft prerelease after all builds succeed; publish it only after testing on all platforms. Unsigned builds are for testing/distribution at the user's discretion. Playback depends on codecs available in Electron/Chromium, so not every video (especially H.265, MXF or MKV) will play on every platform. Convert to H.264 MP4 if needed.
 
 ## Browser quick start (project folders in `output/`)
 

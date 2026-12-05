@@ -2,7 +2,6 @@ name: Desktop builds
 on:
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +12,7 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --mac
+            args: --mac --x64 --arm64
           - os: windows-latest
             args: --win
           - os: ubuntu-latest
@@ -27,7 +26,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run dist -- ${{ matrix.args }}
+      - name: Package Linux (surface errors in annotations)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run dist -- ${{ matrix.args }} 2>&1 | tee build.log || { echo "::error::$(tail -n 12 build.log | tr '\n' ' ' | cut -c1-4000)"; exit 1; }
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Package desktop app
+        if: runner.os != 'Linux'
+        run: npm run dist -- ${{ matrix.args }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
@@ -38,5 +47,23 @@ jobs:
             dist/*.zip
             dist/*.exe
             dist/*.AppImage
-            dist/*.deb
           if-no-files-found: error
+  draft-release:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create draft prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release create "v${version}" release-assets/* --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "Unsigned test builds for macOS, Windows, and Linux. Test on each platform before publishing. macOS and Windows may show security warnings."
