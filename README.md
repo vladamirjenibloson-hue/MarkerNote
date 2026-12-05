@@ -2,7 +2,28 @@
 
 A small, offline video-note app that turns the **M** key into Premiere Pro markers through [Markerbox](https://markerbox.pro/).
 
-## Quick start (project folders in `output/`)
+## Desktop app (no Python required)
+
+Download a build from the GitHub Releases page. Windows has an installer and a portable `.exe`; macOS has a `.dmg` and `.zip`; Linux has an AppImage and a `.deb`. The builds are currently unsigned: macOS and Windows may warn before opening them. The macOS build must be signed and notarized with an Apple Developer account to avoid Gatekeeper warnings. Linux AppImages may need executable permission and FUSE support.
+
+The desktop app keeps project folders in `Documents/MarkerNote/output/`. It saves the selected video's **absolute local path** in `project.json` and `video.txt`, and opens it when you select the project. If it has moved or is inaccessible, choose **Relink**. The video itself is not copied or uploaded. These paths can reveal local folder names if you share a project folder; export JSON markers instead if that matters. Moving an existing project folder from the browser/server version to this location is possible, but older projects need to be relinked once. JSON import restores markers into an open project; it is not a complete project-folder migration.
+
+Choose the light/dark theme and English, العربية, or Soomaali in the header. Preferences are saved locally on that device. Different browsers and the desktop app have separate settings and storage.
+
+### Build from source
+
+Node.js 22 and npm are needed to build, but **not** to run the packaged application:
+
+```bash
+npm ci
+npm test
+npm start
+npm run dist -- --linux  # or --mac / --win on that operating system
+```
+
+GitHub Actions builds each OS on its own runner; downloadable artifacts are attached to the workflow run. Unsigned builds are for testing/distribution at the user's discretion. Playback depends on codecs available in Electron/Chromium, so not every video (especially H.265, MXF or MKV) will play on every platform. Convert to H.264 MP4 if needed.
+
+## Browser quick start (project folders in `output/`)
 
 Run the included server from this folder:
 
@@ -42,8 +63,8 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 ## Taking notes
 
 1. Click **Open video** (or drop a video onto the window). This creates a **project** for that video and restores it automatically next time.
-2. If you want to continue an older project, click **Projects** and use **Open / re-link** to choose the video file. The same video file reopens its existing project without duplicates.
-2. Watch normally. Useful keys:
+2. Click **Projects** and **Open** to restore a video. On the desktop, the original path is remembered. In supported browsers (typically Chrome/Edge in a secure context), a file handle is remembered, although the browser may ask for access again. If access is denied, the file moved, the browser cannot persist handles, or this is an older project, choose **Relink** and select the file once. The same video reopens its existing project without duplicates.
+3. Watch normally. Useful keys:
    - **M** — pause and add a note at the current frame
 
    These keys keep working after you click a button, choose a speed from the menu or drag the volume — the control does not steal the next Space.

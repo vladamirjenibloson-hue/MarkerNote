@@ -19,6 +19,27 @@
     --danger: #ff6b6b;
     --radius: 10px;
   }
+  :root[data-theme="light"] {
+    --bg: #edf1f7; --panel: #fff; --panel2: #f1f4f9; --line: #cbd4e1;
+    --text: #182235; --muted: #526178; --accent: #3569d4; --accent2: #2856b5; --danger: #b42332;
+  }
+  [data-theme="light"] button:hover { background: #e2e9f4; border-color: #9aabc3; }
+  [data-theme="light"] button.primary { color: white; }
+  [data-theme="light"] input[type="text"], [data-theme="light"] textarea, [data-theme="light"] select { background: #fff; }
+  [data-theme="light"] #emptyState { background: radial-gradient(ellipse at center, #e6ecf6, #d3ddea); }
+  [data-theme="light"] .marker.selected { background: #e1eaff; }
+  [data-theme="light"] .marker.selected .m-name { color: var(--text); }
+  [data-theme="light"] kbd { background: #e3eaf5; color: #26354b; border-color: #b9c5d5; }
+  [data-theme="light"] #toast { background: #fff; border-color: var(--line); }
+  [data-theme="light"] .time-edit:hover, [data-theme="light"] .time-edit:focus { background: #edf3ff; }
+  #player:fullscreen { color-scheme: dark; --text: #e8ebf2; --muted: #98a1b3; --accent2: #7aa2ff; }
+  #player:fullscreen button, #player:fullscreen select { background: #1c202b; color: #e8ebf2; }
+  .appearance { display: flex; gap: 5px; align-items: center; }
+  .appearance select { width: auto; padding: 6px; }
+  @media (max-width: 1200px) { header { height: auto; min-height: 54px; flex-wrap: wrap; padding: 8px 12px; gap: 7px; } main { height: calc(100% - 80px); } .brand span, #fileName { display: none; } }
+  @media (max-width: 980px) { main { height: auto; } .project-item { flex-wrap: wrap; } .project-actions { flex-wrap: wrap; } }
+  .project-main { cursor: pointer; }
+  [dir="rtl"] .mono, [dir="rtl"] .timeline-row, [dir="rtl"] .button-row { direction: ltr; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
@@ -502,6 +523,10 @@
   <span id="fileName"></span>
   <span id="saveState" class="save-state"></span>
   <span id="folderStatus" class="save-state" title="Where project folders are saved"></span>
+  <div class="appearance">
+    <select id="themeSelect" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ar">العربية</option><option value="so">Soomaali</option></select>
+  </div>
   <button id="saveBtn" title="Save project now (Ctrl/Cmd+S)">Save</button>
   <button id="folderBtn" title="Choose where project folders are saved">Choose folder</button>
   <button id="projectsBtn" title="Open, rename or delete saved projects">Projects</button>
@@ -620,10 +645,10 @@
       </label>
       <label class="field">Marker type
         <select id="mType">
-          <option>Comment</option>
-          <option>Chapter</option>
-          <option>Segmentation</option>
-          <option>Web Link</option>
+          <option value="Comment">Comment</option>
+          <option value="Chapter">Chapter</option>
+          <option value="Segmentation">Segmentation</option>
+          <option value="Web Link">Web Link</option>
         </select>
       </label>
     </div>
@@ -667,7 +692,7 @@
 <div id="projectsBackdrop" class="modal-backdrop hidden">
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="projectsTitle">
     <h3 id="projectsTitle">Projects</h3>
-    <p class="sub">Each video has its own project folder containing <span class="mono">project.json</span>, <span class="mono">markers.tsv</span> and <span class="mono">video.txt</span>. With <span class="mono">server.py</span>, folders are created inside <span class="mono">output/</span> next to <span class="mono">index.html</span>. In Chrome/Edge you can also pick a folder; an <span class="mono">output/</span> subfolder is created there. Re-open the same video file to continue; video files themselves are not copied.</p>
+    <p class="sub">Open a project to restore its video, or choose Relink if the file has moved or access has expired. The video file is not copied. Projects save markers and settings automatically.</p>
     <div class="project-list" id="projectList"></div>
     <div class="modal-actions">
       <span class="hint" id="projectCount"></span>
@@ -750,11 +775,20 @@
   </aside>
 </main>
 
+<script src="i18n.js"></script>
 <script>
 (() => {
   "use strict";
 
   const $ = (s) => document.querySelector(s);
+  const i18n = window.MarkerNoteI18n;
+  const t = (text) => i18n.t(text);
+  const localizedCount = (count, kind) => {
+    const lang = i18n.getLanguage();
+    if (lang === "ar") return count + (kind === "project" ? " مشروع" : " علامة");
+    if (lang === "so") return count + (kind === "project" ? " mashruuc" : " calaamadood");
+    return count + " " + kind + (count === 1 ? "" : "s");
+  };
   const video = $("#video");
   const fileInput = $("#fileInput");
   const seek = $("#seek");
@@ -847,6 +881,7 @@
     markers: [],
     videoKey: null,
     videoName: "",
+    videoPath: "",
     videoSize: 0,
     videoModified: 0,
     fpsKey: "25",
@@ -899,7 +934,7 @@
 
   function toast(message) {
     const el = $("#toast");
-    el.textContent = message;
+    el.textContent = t(message);
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
@@ -969,19 +1004,21 @@
   }
 
   function readProjects() {
-    if (backend.ready && (backend.mode === "server" || backend.mode === "fsa")) {
+    if (backend.ready && (backend.mode === "server" || backend.mode === "fsa" || backend.mode === "desktop")) {
       return Object.fromEntries(projectCache);
     }
     return localReadProjects();
   }
 
   function writeProjects(projects) {
-    if (backend.ready && (backend.mode === "server" || backend.mode === "fsa")) {
+    if (backend.ready && (backend.mode === "server" || backend.mode === "fsa" || backend.mode === "desktop")) {
       const before = new Map(projectCache);
       projectCache.clear();
       cacheProjects(projects);
       for (const [id, old] of before) {
-        if (!projects[id]) deleteProjectFromBackend(old).catch(() => {});
+        if (!projects[id]) {
+          saveQueue = saveQueue.then(() => deleteProjectFromBackend(old)).catch((e) => toast(t("Could not delete the project:") + " " + e.message));
+        }
       }
       for (const project of Object.values(projects)) queueProjectPersist(project);
       return true;
@@ -989,12 +1026,20 @@
     return localWriteProjects(projects);
   }
 
+  function mergePersistedProject(project) {
+    const current = projectCache.get(project.id);
+    if (current) projectCache.set(project.id, { ...current, folder: project.folder || current.folder });
+  }
+
   function queueProjectPersist(project) {
     const snapshot = JSON.parse(JSON.stringify(project));
     snapshot.folder = snapshot.folder || uniqueFolderName(snapshot);
     saveQueue = saveQueue.then(async () => {
       try {
-        if (backend.mode === "server") {
+        if (backend.mode === "desktop") {
+          const saved = await window.markerNoteDesktop.saveProject(snapshot, buildMarkerboxTSVFor(snapshot));
+          mergePersistedProject(saved);
+        } else if (backend.mode === "server") {
           const response = await fetch("/api/projects/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1002,13 +1047,15 @@
           });
           const data = await response.json();
           if (!data.ok) throw new Error(data.error || "Could not save project");
-          if (data.project) projectCache.set(data.project.id, data.project);
+          if (data.project) mergePersistedProject(data.project);
         } else if (backend.mode === "fsa") {
           await saveProjectToFsa(snapshot, buildMarkerboxTSVFor(snapshot));
-          projectCache.set(snapshot.id, snapshot);
+          mergePersistedProject(snapshot);
         }
+        return true;
       } catch (e) {
-        toast("Could not write the project folder: " + e.message);
+        toast(t("Could not write the project folder:") + " " + e.message);
+        return false;
       }
     });
     return saveQueue;
@@ -1017,7 +1064,9 @@
   async function deleteProjectFromBackend(project) {
     if (!project) return;
     projectCache.delete(project.id);
-    if (backend.mode === "server") {
+    if (backend.mode === "desktop") {
+      await window.markerNoteDesktop.deleteProject(project);
+    } else if (backend.mode === "server") {
       await fetch("/api/projects/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1044,12 +1093,13 @@
   }
 
   function folderStatusText() {
-    if (backend.mode === "server") return "Saving to output/";
+    if (backend.mode === "desktop") return t("Saving to Documents/MarkerNote/output");
+    if (backend.mode === "server") return t("Saving to output/");
     if (backend.mode === "fsa") {
       if (backend.needsPermission) return "Folder access needed";
       return "Saving to “" + backend.rootName + "”";
     }
-    return "Browser storage only";
+    return t("Browser storage only");
   }
 
   function updateFolderUI() {
@@ -1062,15 +1112,15 @@
     }
     const btn = $("#folderBtn");
     if (btn) {
-      btn.textContent = (backend.mode === "fsa" && backend.needsPermission) ? "Reconnect folder" : (backend.mode === "fsa" ? "Change folder" : "Choose folder");
-      btn.classList.toggle("hidden", backend.mode === "server" || !backend.supported);
+      btn.textContent = t((backend.mode === "fsa" && backend.needsPermission) ? "Reconnect folder" : (backend.mode === "fsa" ? "Change folder" : "Choose folder"));
+      btn.classList.toggle("hidden", backend.mode === "server" || backend.mode === "desktop" || !backend.supported);
     }
   }
 
   function setBackend(mode, rootName, needsPermission) {
     backend.mode = mode;
     backend.rootName = rootName || "";
-    backend.ready = mode === "server" || (mode === "fsa" && !!fsaRootHandle && !needsPermission);
+    backend.ready = mode === "desktop" || mode === "server" || (mode === "fsa" && !!fsaRootHandle && !needsPermission);
     backend.needsPermission = !!needsPermission;
     updateFolderUI();
   }
@@ -1176,7 +1226,11 @@
 
   async function refreshProjects() {
     try {
-      if (backend.mode === "server") {
+      if (backend.mode === "desktop") {
+        const projects = await window.markerNoteDesktop.listProjects();
+        projectCache.clear();
+        cacheProjects(Object.fromEntries(projects.map(p => [p.id, p])));
+      } else if (backend.mode === "server") {
         const response = await fetch("/api/projects", { cache: "no-store" });
         const data = await response.json();
         if (!data.ok) throw new Error(data.error || "Server error");
@@ -1232,6 +1286,11 @@
   }
 
   async function initStorage() {
+    if (window.markerNoteDesktop) {
+      setBackend("desktop", "", false);
+      await refreshProjects();
+      return;
+    }
     // (output/ is created on first save in Chrome/Edge; server.py creates it at startup)
     backend.supported = !!window.showDirectoryPicker;
     if (location.protocol === "http:" || location.protocol === "https:") {
@@ -1269,8 +1328,91 @@
   function markSaved(dirty) {
     const el = $("#saveState");
     if (!el) return;
-    el.textContent = dirty ? "Saving…" : (state.projectId ? "Saved" : "");
+    el.textContent = dirty ? t("Saving…") : (state.projectId ? t("Saved") : "");
     el.classList.toggle("dirty", !!dirty);
+  }
+
+  // File handles are stored separately from project JSON: browsers do not expose
+  // absolute paths, and handles cannot be serialized to JSON.
+  async function videoHandle(id, handle) {
+    try {
+      const db = await openHandleDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", handle === undefined ? "readonly" : "readwrite");
+        const store = tx.objectStore("handles");
+        const request = handle === undefined ? store.get("video:" + id) :
+          (handle === null ? store.delete("video:" + id) : store.put(handle, "video:" + id));
+        let result = null;
+        request.onsuccess = () => { result = request.result || null; };
+        tx.oncomplete = () => { db.close(); resolve(result); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      });
+    } catch (e) { return null; }
+  }
+
+  async function chooseVideo(projectId) {
+    if (window.markerNoteDesktop) {
+      try {
+        const file = await window.markerNoteDesktop.pickVideo();
+        if (!file) return;
+        if (projectId) { relinkProjectId = projectId; relinkFile(file); }
+        else loadFile(file);
+      } catch (e) { toast(t("Could not open the video. Please choose it again.")); }
+      return;
+    }
+    if (window.showOpenFilePicker) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: "Video", accept: { "video/*": [".mp4", ".webm", ".mov", ".mkv", ".mxf", ".m4v", ".avi"] } }]
+        });
+        const file = await handle.getFile();
+        if (projectId) { relinkProjectId = projectId; relinkFile(file); }
+        else loadFile(file);
+        if (state.projectId) await videoHandle(state.projectId, handle);
+      } catch (e) {
+        if (e.name !== "AbortError") {
+          toast(t("Could not open the video. Please choose it again."));
+          relinkProjectId = projectId || null;
+          (projectId ? $("#relinkFileInput") : fileInput).click();
+        }
+      }
+    } else {
+      relinkProjectId = projectId || null;
+      (projectId ? $("#relinkFileInput") : fileInput).click();
+    }
+  }
+
+  async function openProject(project) {
+    if (window.markerNoteDesktop) {
+      const file = project.videoPath && await window.markerNoteDesktop.openVideo(project.videoPath);
+      if (file) {
+        if (state.projectId) saveProject(true);
+        applyProject(readProjects()[project.id] || project);
+        attachVideoFile(file, project, false);
+        $("#projectsBackdrop").classList.add("hidden");
+      } else if (confirm(t("Video unavailable. Would you like to relink it now?"))) {
+        chooseVideo(project.id);
+      }
+      return;
+    }
+    const handle = await videoHandle(project.id);
+    if (handle) {
+      try {
+        let permission = await handle.queryPermission({ mode: "read" });
+        if (permission === "prompt") permission = await handle.requestPermission({ mode: "read" });
+        if (permission === "granted") {
+          const file = await handle.getFile();
+          if (state.projectId) saveProject(true);
+          applyProject(readProjects()[project.id] || project);
+          attachVideoFile(file, project, false);
+          $("#projectsBackdrop").classList.add("hidden");
+          return;
+        }
+      } catch (e) { /* moved, deleted, or permission unavailable */ }
+    }
+    // Keep the current project untouched until the replacement is selected.
+    if (confirm(t("Video unavailable. Would you like to relink it now?"))) chooseVideo(project.id);
   }
 
   function serializeProject() {
@@ -1279,6 +1421,7 @@
       id: state.projectId,
       name: state.projectName || defaultProjectName(state.videoName),
       videoName: state.videoName,
+      videoPath: state.videoPath || "",
       videoSize: state.videoSize,
       videoModified: state.videoModified,
       videoKey: state.videoKey,
@@ -1306,10 +1449,10 @@
       project.createdAt = previous.createdAt || new Date().toISOString();
       project.folder = previous.folder || project.folder || uniqueFolderName(project);
       projects[project.id] = project;
-      if (backend.ready && (backend.mode === "server" || backend.mode === "fsa")) {
+      if (backend.ready && (backend.mode === "server" || backend.mode === "fsa" || backend.mode === "desktop")) {
         projectCache.set(project.id, project);
         localWriteProjects(projects);
-        queueProjectPersist(project).then(() => markSaved(false));
+        queueProjectPersist(project).then((ok) => { if (ok && state.projectId === project.id) markSaved(false); });
       } else if (localWriteProjects(projects)) {
         markSaved(false);
       }
@@ -1383,6 +1526,7 @@
     state.projectId = project.id;
     state.projectName = project.name || defaultProjectName(project.videoName);
     state.videoName = project.videoName || "";
+    state.videoPath = project.videoPath || "";
     state.videoSize = project.videoSize || 0;
     state.videoModified = project.videoModified || 0;
     state.videoKey = project.videoKey || [state.videoName, state.videoSize, state.videoModified].join("|");
@@ -1426,9 +1570,9 @@
     const projects = readProjects();
     const key = videoIdentity(file);
     const all = Object.values(projects);
-    return all.find((p) => p.videoKey === key) ||
+    return (file.path && all.find((p) => p.videoPath === file.path)) || all.find((p) => p.videoKey === key) ||
       all.find((p) => p.videoName === file.name && +p.videoSize === file.size) ||
-      all.find((p) => p.videoName === file.name) || null;
+      null;
   }
 
   function beginProjectLoad() {
@@ -1444,8 +1588,8 @@
   function attachVideoFile(file, project, autoplay) {
     beginProjectLoad();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(file);
-    video.src = objectUrl;
+    objectUrl = file.src ? null : URL.createObjectURL(file);
+    video.src = file.src || objectUrl;
     video.playbackRate = state.rate;
     video.volume = state.volume;
     video.muted = state.muted;
@@ -1465,10 +1609,11 @@
     const project = existing || createProjectForFile(file);
     applyProject(project);
     state.videoName = file.name;
+    state.videoPath = file.path || "";
     state.videoSize = file.size;
     state.videoModified = file.lastModified;
     state.videoKey = videoIdentity(file);
-    if (!existing || !project.videoKey) saveProject(true);
+    saveProject(true);
     attachVideoFile(file, project, !existing);
     if (existing) {
       toast("Opened project “" + state.projectName + "” — " + state.markers.length + " marker" + (state.markers.length === 1 ? "" : "s"));
@@ -1659,7 +1804,7 @@
       mNote.value = "";
       mColor.value = "4";
       mType.value = "Comment";
-      $("#modalTitle").textContent = "Add marker";
+      $("#modalTitle").textContent = t("Add marker");
     } else {
       wasPlaying = false;
       dialogTime = marker.time;
@@ -1667,7 +1812,7 @@
       mNote.value = marker.note;
       mColor.value = String(marker.color);
       mType.value = marker.type;
-      $("#modalTitle").textContent = "Edit marker";
+      $("#modalTitle").textContent = t("Edit marker");
     }
     $("#modalTc").textContent = tcAt(dialogTime) + "  ·  " + dialogTime.toFixed(3) + " s";
     mResume.checked = state.resume;
@@ -1748,12 +1893,12 @@
 
   function renderMarkers() {
     const markers = sortedMarkers();
-    $("#count").textContent = markers.length + (markers.length === 1 ? " note" : " notes");
+    $("#count").textContent = localizedCount(markers.length, "marker");
     markerList.innerHTML = "";
     $("#markerLane").innerHTML = "";
     if (!markers.length) {
       state.selectedMarkerId = null;
-      markerList.innerHTML = '<div class="empty-list">No markers yet.<br><br>Press <kbd>M</kbd> while watching to pause and add a note at that frame.</div>';
+      markerList.innerHTML = '<div class="empty-list">' + t("No markers yet. Press M while watching to add a note.") + '</div>';
       return;
     }
     markers.forEach((m, index) => {
@@ -1784,11 +1929,11 @@
       const actions = document.createElement("div");
       actions.className = "m-actions";
       const edit = document.createElement("button");
-      edit.textContent = "Edit";
-      edit.title = "Edit marker";
+      edit.textContent = t("Edit");
+      edit.title = t("Edit marker");
       edit.addEventListener("click", (e) => { e.stopPropagation(); openMarkerDialog(m); });
       const del = document.createElement("button");
-      del.textContent = "Delete";
+      del.textContent = t("Delete");
       del.className = "danger";
       del.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1855,7 +2000,7 @@
     durationLabel.textContent = tcAt(d);
     if (!scrubbing) seek.value = String(Math.round(progress * 10000));
     seekFill.style.width = "calc(" + (progress * 100) + "% - " + (progress * THUMB) + "px)";
-    $("#playBtn").textContent = video.paused ? "▶ Play" : "❚❚ Pause";
+    $("#playBtn").textContent = t(video.paused ? "▶ Play" : "❚❚ Pause");
   }
 
   function buildPremiereTSV() {
@@ -2139,7 +2284,7 @@
         const data = JSON.parse(String(reader.result));
         if (!data || !Array.isArray(data.markers)) throw new Error("bad file");
         const incoming = data.markers.filter(validMarker).map(normalizeMarker);
-        if (state.markers.length && !confirm("Replace the current " + state.markers.length + " marker(s) with " + incoming.length + " imported marker(s)?")) return;
+        if (state.markers.length && !confirm(t("Replace the current markers with the imported markers?"))) return;
         state.markers = incoming;
         if (typeof data.projectName === "string" && data.projectName.trim()) state.projectName = data.projectName.trim();
         if (FPS[data.fpsKey]) state.fpsKey = data.fpsKey;
@@ -2163,10 +2308,10 @@
   function renderProjects() {
     const list = $("#projectList");
     const projects = Object.values(readProjects()).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
-    $("#projectCount").textContent = projects.length + " project" + (projects.length === 1 ? "" : "s");
+    $("#projectCount").textContent = localizedCount(projects.length, "project");
     list.innerHTML = "";
     if (!projects.length) {
-      list.innerHTML = '<div class="empty-list">No saved projects yet.<br><br>Open a video to create one. It will save automatically.</div>';
+      list.innerHTML = '<div class="empty-list">' + t("No saved projects yet. Open a video to create one.") + '</div>';
       return;
     }
     projects.forEach((project) => {
@@ -2181,21 +2326,22 @@
       meta.className = "project-meta";
       const count = Array.isArray(project.markers) ? project.markers.length : 0;
       const when = project.updatedAt ? new Date(project.updatedAt).toLocaleString() : "";
-      meta.textContent = (project.folder ? "📁 " + project.folder + " · " : "") + (project.videoName || "No video linked") + " · " + count + " marker" + (count === 1 ? "" : "s") + (when ? " · " + when : "");
+      meta.textContent = (project.folder ? "📁 " + project.folder + " · " : "") + (project.videoName || t("No video linked")) + " · " + localizedCount(count, "marker") + (when ? " · " + when : "");
       main.append(name, meta);
       const actions = document.createElement("div");
       actions.className = "project-actions";
       const openBtn = document.createElement("button");
-      openBtn.textContent = "Open / re-link";
-      openBtn.title = "Choose the video file for this project, then continue where you left off";
-      openBtn.addEventListener("click", () => {
-        relinkProjectId = project.id;
-        $("#relinkFileInput").click();
-      });
+      openBtn.textContent = t("Open");
+      openBtn.title = t("Open the saved video");
+      openBtn.addEventListener("click", () => openProject(project));
+      main.addEventListener("click", () => openProject(project));
+      const relinkBtn = document.createElement("button");
+      relinkBtn.textContent = t("Relink");
+      relinkBtn.addEventListener("click", () => chooseVideo(project.id));
       const renameBtn = document.createElement("button");
-      renameBtn.textContent = "Rename";
+      renameBtn.textContent = t("Rename");
       renameBtn.addEventListener("click", () => {
-        const next = prompt("Project name:", project.name || defaultProjectName(project.videoName));
+        const next = prompt(t("Project name:"), project.name || defaultProjectName(project.videoName));
         if (!next || !next.trim()) return;
         const projects = readProjects();
         if (!projects[project.id]) return;
@@ -2209,12 +2355,13 @@
         renderProjects();
       });
       const deleteBtn = document.createElement("button");
-      deleteBtn.textContent = "Delete";
+      deleteBtn.textContent = t("Delete");
       deleteBtn.className = "danger";
       deleteBtn.addEventListener("click", () => {
-        if (!confirm('Delete project "' + (project.name || project.videoName) + '" and its markers? The video file is not affected.')) return;
+        if (!confirm(t("Delete this project and its markers? The video file is not affected.") + "\n" + (project.name || project.videoName))) return;
         const projects = readProjects();
         delete projects[project.id];
+        videoHandle(project.id, null);
         writeProjects(projects);
         if (project.id === state.projectId) {
           state.projectId = null;
@@ -2225,7 +2372,7 @@
         }
         renderProjects();
       });
-      actions.append(openBtn, renameBtn, deleteBtn);
+      actions.append(openBtn, relinkBtn, renameBtn, deleteBtn);
       item.append(main, actions);
       list.appendChild(item);
     });
@@ -2239,12 +2386,14 @@
   function relinkFile(file) {
     if (!file || !relinkProjectId) return;
     const projects = readProjects();
-    const project = projects[relinkProjectId];
+    let project = projects[relinkProjectId];
     relinkProjectId = null;
     if (!project) return;
     if (state.projectId) saveProject(true);
+    project = readProjects()[project.id] || project;
     applyProject(project);
     state.videoName = file.name;
+    state.videoPath = file.path || "";
     state.videoSize = file.size;
     state.videoModified = file.lastModified;
     state.videoKey = videoIdentity(file);
@@ -2365,10 +2514,10 @@
     if (e.target === modalBackdrop) closeMarkerDialog(true);
   });
 
-  $("#openBtn").addEventListener("click", () => fileInput.click());
-  $("#emptyState").addEventListener("click", () => fileInput.click());
+  $("#openBtn").addEventListener("click", () => chooseVideo());
+  $("#emptyState").addEventListener("click", () => chooseVideo());
   fileInput.addEventListener("change", () => {
-    loadFile(fileInput.files[0]);
+    if (fileInput.files[0]) { loadFile(fileInput.files[0]); videoHandle(state.projectId, null); }
     fileInput.value = "";
   });
   $("#playBtn").addEventListener("click", togglePlay);
@@ -2391,7 +2540,7 @@
   });
   $("#clearBtn").addEventListener("click", () => {
     if (!state.markers.length) return;
-    if (confirm("Delete all " + state.markers.length + " markers for this video?")) {
+    if (confirm(t("Delete all markers for this video?"))) {
       state.markers = [];
       saveSession();
       renderMarkers();
@@ -2446,7 +2595,7 @@
     if (e.target === $("#projectsBackdrop")) $("#projectsBackdrop").classList.add("hidden");
   });
   $("#relinkFileInput").addEventListener("change", (e) => {
-    relinkFile(e.target.files[0]);
+    if (e.target.files[0]) { const id = relinkProjectId; relinkFile(e.target.files[0]); if (id) videoHandle(id, null); }
     e.target.value = "";
   });
   currentTimeInput.addEventListener("focus", () => {
@@ -2613,10 +2762,20 @@
       document.body.classList.toggle("dragover", type === "dragover");
     });
   });
-  window.addEventListener("drop", (e) => {
+  window.addEventListener("drop", async (e) => {
     document.body.classList.remove("dragover");
+    const item = e.dataTransfer.items && e.dataTransfer.items[0];
     const file = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) loadFile(file);
+    // Invoke during the drop event, before the data transfer expires.
+    const handlePromise = item && item.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null);
+    if (file && window.markerNoteDesktop) {
+      toast(t("Use Open video to select a video in the desktop app."));
+    } else if (file) {
+      loadFile(file);
+      const id = state.projectId;
+      const handle = await handlePromise;
+      await videoHandle(id, handle && handle.kind === "file" ? handle : null);
+    }
   });
   document.addEventListener("dragleave", (e) => {
     if (e.target === document.documentElement) document.body.classList.remove("dragover");
@@ -2627,6 +2786,26 @@
     requestAnimationFrame(animate);
   }
 
+  i18n.init();
+  let preferences = {};
+  try { preferences = JSON.parse(localStorage.getItem("markernote:appearance") || "{}"); } catch (e) { /* defaults */ }
+  function applyAppearance() {
+    const theme = $("#themeSelect").value;
+    const language = $("#languageSelect").value;
+    document.documentElement.dataset.theme = theme;
+    i18n.setLanguage(language);
+    try { localStorage.setItem("markernote:appearance", JSON.stringify({ theme, language })); } catch (e) { /* ignore */ }
+    updateFolderUI();
+    markSaved(false);
+    renderMarkers();
+    renderProjects();
+    updateTimeUI();
+  }
+  $("#themeSelect").value = preferences.theme === "light" ? "light" : "dark";
+  $("#languageSelect").value = ["en", "ar", "so"].includes(preferences.language) ? preferences.language : "en";
+  $("#themeSelect").addEventListener("change", applyAppearance);
+  $("#languageSelect").addEventListener("change", applyAppearance);
+  applyAppearance();
   loadGlobals();
   migrateLegacyProjects();
   syncSettingsUI();

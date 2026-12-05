@@ -1,0 +1,75 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const { IDBFactory } = require('fake-indexeddb');
+const html = fs.readFileSync('index.html', 'utf8');
+const appScript = html.match(/<script>\s*\(\(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
+const i18n = fs.readFileSync('i18n.js', 'utf8');
+const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+function setup(desktop) {
+  const dom = new JSDOM(html, { url: 'http://localhost:8081', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  w.requestAnimationFrame = () => 1;
+  w.indexedDB = new IDBFactory();
+  w.fetch = async () => { throw new Error('offline'); };
+  w.URL.createObjectURL = () => 'blob:video'; w.URL.revokeObjectURL = () => {};
+  w.HTMLMediaElement.prototype.pause = function() {};
+  w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
+  w.confirm = () => true;
+  if (desktop) w.markerNoteDesktop = desktop;
+  w.eval(i18n); w.eval(appScript);
+  return w;
+}
+function change(w, id, value) { const el = w.document.getElementById(id); el.value = value; el.dispatchEvent(new w.Event('change', { bubbles: true })); }
+test('theme and languages persist, Arabic is RTL and marker type values remain stable', async () => {
+  const w = setup(); await settle();
+  change(w, 'themeSelect', 'light'); change(w, 'languageSelect', 'ar');
+  assert.equal(w.document.documentElement.dataset.theme, 'light');
+  assert.equal(w.document.documentElement.dir, 'rtl');
+  assert.equal(w.document.getElementById('openBtn').textContent, 'فتح فيديو');
+  assert.equal(w.document.querySelector('#mType option[value="Comment"]').value, 'Comment');
+  assert.equal(JSON.parse(w.localStorage.getItem('markernote:appearance')).language, 'ar');
+  change(w, 'languageSelect', 'so');
+  assert.equal(w.document.documentElement.dir, 'ltr');
+  assert.equal(w.document.getElementById('openBtn').textContent, 'Fur muuqaal');
+  change(w, 'languageSelect', 'en');
+  assert.equal(w.document.getElementById('openBtn').textContent, 'Open video');
+  w.close();
+});
+test('desktop saves a path, reopens a project and relinks a missing video', async () => {
+  const projects = new Map(); let selected = { name: 'clip.mp4', size: 123, lastModified: 1234, path: '/videos/clip.mp4', src: 'markernote://video/one' };
+  let missing = false;
+  const desktop = {
+    listProjects: async () => [...projects.values()],
+    saveProject: async p => { projects.set(p.id, structuredClone(p)); return structuredClone(p); },
+    deleteProject: async p => projects.delete(p.id),
+    pickVideo: async () => selected,
+    openVideo: async p => missing ? null : { ...selected, path: p }
+  };
+  const w = setup(desktop); await settle();
+  w.document.getElementById('openBtn').click(); await settle();
+  assert.equal(projects.size, 1);
+  const project = [...projects.values()][0];
+  assert.equal(project.videoPath, '/videos/clip.mp4');
+  w.document.getElementById('projectsBtn').click();
+  w.document.querySelector('.project-actions button').click(); await settle();
+  assert.equal(w.document.getElementById('video').src, 'markernote://video/one');
+  missing = true; selected = { ...selected, path: '/new/clip.mp4', src: 'markernote://video/two' };
+  w.document.getElementById('projectsBtn').click();
+  w.document.querySelector('.project-actions button').click(); await settle();
+  assert.equal([...projects.values()][0].videoPath, '/new/clip.mp4');
+  assert.equal(projects.size, 1);
+  w.close();
+});
+test('browser file picker creates a project', async () => {
+  const w = setup(); await settle();
+  const file = new w.File(['video'], 'clip.mp4', { type: 'video/mp4', lastModified: 44 });
+  // Fake IndexedDB cannot clone browser handle methods, so exercise picker and fallback UI separately.
+  w.showOpenFilePicker = async () => [{ getFile: async () => file }];
+  w.document.getElementById('openBtn').click(); await settle();
+  assert.equal(w.document.querySelector('#fileName').textContent.includes('clip.mp4'), true);
+  assert.equal(Object.keys(JSON.parse(w.localStorage.getItem('markernote:v2:projects'))).length, 1);
+  w.close();
+});
