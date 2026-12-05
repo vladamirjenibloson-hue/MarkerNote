@@ -72,7 +72,7 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
    These keys keep working after you click a button, choose a speed from the menu or drag the volume — the control does not steal the next Space.
    - **Space / K** — play/pause; a single click on the video also toggles playback
    - **J / L** — back/forward by the seek jump (3 s by default)
-   - **← / →** — back/forward by the seek jump; hold to keep seeking (**Shift** = 1 s)
+   - **← / →** — step one frame when paused; while playing, seek by the configured jump (**Shift** = 1 s). Hold to repeat.
    - **, / .** — previous/next frame (pauses playback)
    - **↓ / ↑** — decrease/increase volume by 5% (hold to repeat; **Shift** = 1%)
    - **[ / ]** — slower/faster
@@ -84,7 +84,7 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 
 Small on-video overlays briefly show playback, speed, and volume changes, including in fullscreen.
 
-The **Seek jump** setting controls how far J/L and the left/right arrow keys move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
+The **Seek jump** setting controls how far J/L move and how far the left/right arrow keys move while playing. When paused, left/right step one frame using the selected sequence frame rate; if this differs from the video frame rate, or the video has a variable frame rate, the step may not match one source frame exactly. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.
 

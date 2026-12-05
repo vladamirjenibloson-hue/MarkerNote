@@ -750,7 +750,7 @@
         <span><kbd>M</kbd></span><span>Pause and add a note at this frame</span>
         <span><kbd>Space</kbd> / <kbd>K</kbd></span><span>Play / pause (single-click the video too)</span>
         <span><kbd>J</kbd> / <kbd>L</kbd></span><span>Back / forward by the seek jump (3 s by default)</span>
-        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Back / forward by the seek jump; hold to keep seeking (1 s with Shift)</span>
+        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Left / right: step one frame when paused; seek while playing (Shift = 1 s)</span>
         <span><kbd>,</kbd> / <kbd>.</kbd></span><span>Step one frame back / forward</span>
         <span><kbd>↓</kbd> / <kbd>↑</kbd></span><span>Lower / raise volume (5%; 1% with Shift)</span>
         <span><kbd>[</kbd> / <kbd>]</kbd></span><span>Slower / faster</span>
@@ -1792,10 +1792,12 @@
 
   function stepFrame(direction) {
     if (!video.src) return;
-    video.pause();
+    if (!video.paused) video.pause();
     const step = 1 / fpsInfo().actual;
     video.currentTime = clamp(video.currentTime + direction * step, 0, duration());
     updateTimeUI();
+    savePlayhead();
+    showPlaybackOverlay(direction < 0 ? "◀" : "▶", t("Frame") + " " + tcAt(video.currentTime));
   }
 
   function openMarkerDialog(marker) {
@@ -2496,8 +2498,12 @@
     else if (e.code === "Space" || key === "k") { e.preventDefault(); dropFocus(target); togglePlay(); }
     else if (key === "j") seekBy(-state.seekStep);
     else if (key === "l") seekBy(state.seekStep);
-    else if (key === "arrowleft") { e.preventDefault(); seekBy(e.shiftKey ? -1 : -state.seekStep); }
-    else if (key === "arrowright") { e.preventDefault(); seekBy(e.shiftKey ? 1 : state.seekStep); }
+    else if (key === "arrowleft" || key === "arrowright") {
+      e.preventDefault();
+      const direction = key === "arrowleft" ? -1 : 1;
+      if (video.paused) stepFrame(direction);
+      else seekBy(direction * (e.shiftKey ? 1 : state.seekStep));
+    }
     else if (key === "arrowup") { e.preventDefault(); nudgeVolume(e.shiftKey ? 0.01 : 0.05); }
     else if (key === "arrowdown") { e.preventDefault(); nudgeVolume(e.shiftKey ? -0.01 : -0.05); }
     else if (key === "[") bumpRate(-1);

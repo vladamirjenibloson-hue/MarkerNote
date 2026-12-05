@@ -39,7 +39,7 @@ Your video is not uploaded or copied into the project folder. Playback support d
 
 - Click **Play**, click the video, or press **Space** or **K** to play or pause.
 - Click or drag the timeline below the video to move to a different point. The time display shows the current position and total duration.
-- Press **Left / Right** to jump backward or forward. Hold a key to keep seeking. The **Seek jump** setting controls the jump size; hold **Shift** for one-second jumps.
+- Press **Left / Right** to move one frame at a time while paused. While the video is playing, these keys jump backward or forward by the **Seek jump** setting; hold **Shift** for one-second jumps. Hold either key to repeat. Frame steps use the selected **Sequence frame rate**, so they may not match individual source frames if the video uses a different or variable frame rate.
 - Press **Up / Down** to increase or decrease volume by 5%. Hold a key to repeat, or hold **Shift** for 1% steps. You can also use the volume slider.
 - Press **[ / ]** or use the speed controls to change playback speed. Press **\\** to return to normal speed.
 - Press **, / .** to step backward or forward one frame.

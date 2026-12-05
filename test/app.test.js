@@ -103,6 +103,7 @@ test('arrow shortcuts repeat seeking and adjust volume without intercepting cont
   const video = w.document.getElementById('video');
   video.src = 'blob:video';
   Object.defineProperty(video, 'duration', { value: 60 });
+  Object.defineProperty(video, 'paused', { value: false, configurable: true });
   video.currentTime = 20;
   const key = (name, options = {}, target = w.document.body) => {
     const event = new w.KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true, ...options });
@@ -196,5 +197,47 @@ test('playback overlay reflects controls, localization, and disappears after the
   await new Promise(resolve => setTimeout(resolve, 700));
   assert.equal(overlay.classList.contains('show'), false);
   assert.equal(overlay.getAttribute('aria-hidden'), 'true');
+  w.close();
+});
+
+test('left and right step frames while paused and seek while playing', async () => {
+  const w = setup(); await settle();
+  const video = w.document.getElementById('video');
+  video.src = 'blob:video';
+  Object.defineProperty(video, 'duration', { value: 60 });
+  let paused = true;
+  Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+  video.pause = () => { paused = true; };
+  const key = (name, options = {}, target = w.document.body) => {
+    const event = new w.KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true, ...options });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const near = (expected) => assert.ok(Math.abs(video.currentTime - expected) < 1e-8, `${video.currentTime} != ${expected}`);
+  video.currentTime = 10;
+  assert.equal(key('ArrowRight').defaultPrevented, true); near(10.04);
+  assert.equal(w.document.getElementById('playbackOverlayText').textContent, 'Frame 00:00:10:01');
+  key('ArrowRight', { repeat: true }); near(10.08);
+  key('ArrowLeft'); key('ArrowLeft', { repeat: true }); near(10);
+  key('ArrowLeft', { shiftKey: true }); near(9.96);
+  const fps = w.document.getElementById('fps'); fps.value = '29.97';
+  fps.dispatchEvent(new w.Event('change', { bubbles: true }));
+  video.currentTime = 10;
+  key('ArrowRight'); near(10 + 1001 / 30000);
+  video.currentTime = 0.01; key('ArrowLeft'); near(0);
+  video.currentTime = 59.99; key('ArrowRight'); near(60);
+  video.currentTime = 10; key('l'); near(13); // J/L remain seek controls when paused.
+  paused = false;
+  video.currentTime = 10; key('ArrowRight'); near(13);
+  key('ArrowRight', { repeat: true }); near(16);
+  key('ArrowLeft', { shiftKey: true }); near(15);
+  assert.equal(paused, false);
+  paused = true;
+  key('ArrowLeft'); near(15 - 1001 / 30000);
+  const text = w.document.getElementById('currentTimeInput');
+  assert.equal(key('ArrowRight', {}, text).defaultPrevented, false);
+  const before = video.currentTime;
+  w.document.getElementById('projectsBtn').click();
+  key('ArrowRight'); near(before);
   w.close();
 });
