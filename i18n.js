@@ -3,6 +3,7 @@ window.MarkerNoteI18n = (() => {
   const pairs = [
     ['No markers yet. Press M while watching to add a note.','لا توجد علامات بعد. اضغط M أثناء المشاهدة لإضافة ملاحظة.','Weli calaamad ma jirto. Riix M markaad daawanayso si aad qoraal u darto.'],
     ['No saved projects yet. Open a video to create one.','لا توجد مشاريع محفوظة بعد. افتح فيديو لإنشاء مشروع.','Weli mashruuc la kaydiyey ma jiro. Fur muuqaal si aad u abuurto.'],
+    ['Playing','جارٍ التشغيل','Waa socda'], ['Paused','متوقف مؤقتاً','Waa hakad'], ['Video ended','انتهى الفيديو','Muuqaalku wuu dhammaaday'],
     ['Volume muted','الصوت مكتوم','Codku waa aamusan yahay'],
     ['Could not write the project folder:','تعذر كتابة مجلد المشروع:','Lama qori karo galka mashruuca:'],
     ['Could not delete the project:','تعذر حذف المشروع:','Lama tirtiri karo mashruuca:'],

@@ -80,6 +80,8 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 4. **Click** a marker to select/highlight it and jump to it. **Double-click** a marker to reopen the note editor. Markers also appear on the exact seek-bar track.
 5. Notes, fps, start timecode, volume, speed and the current playhead are saved automatically in the project, inside its folder in `output/`. Use **Save** or **Ctrl/Cmd+S** to force a save, and **Projects** to rename/delete/re-link. Export a JSON backup to move work between browsers.
 
+Small on-video overlays briefly show playback, speed, and volume changes, including in fullscreen.
+
 The **Seek jump** setting controls how far J/L and the left/right arrow keys move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.

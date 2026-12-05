@@ -464,7 +464,7 @@
   #volumeSlider { width: 84px; accent-color: var(--accent); vertical-align: middle; }
   #volumeLabel { cursor: default; }
   #folderStatus { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #volumeToast {
+  #playbackOverlay {
     position: absolute;
     left: 50%;
     top: 18px;
@@ -472,15 +472,19 @@
     background: rgba(10, 13, 20, .78);
     border: 1px solid rgba(122, 162, 255, .55);
     border-radius: 8px;
-    padding: 6px 12px;
+    padding: 7px 12px;
     color: #fff;
     font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     pointer-events: none;
     opacity: 0;
     transition: opacity .18s;
     z-index: 6;
   }
-  #volumeToast.show { opacity: 1; }
+  #playbackOverlay.show { opacity: 1; }
   #volumeLabel { color: var(--muted); font-size: 11px; min-width: 34px; }
   .save-state { color: var(--muted); font-size: 11px; min-width: 62px; text-align: right; }
   .save-state.dirty { color: #f2d14b; }
@@ -538,7 +542,7 @@
   <section class="player" id="player">
     <div class="video-wrap" id="videoWrap">
       <video id="video" playsinline preload="metadata"></video>
-      <div id="volumeToast" role="status"></div>
+      <div id="playbackOverlay" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"><span id="playbackOverlayIcon" aria-hidden="true"></span><span id="playbackOverlayText"></span></div>
       <div id="emptyState">
         <div class="big">🎬</div>
         <strong>Open a video to start taking notes</strong>
@@ -1764,6 +1768,7 @@
     rateSelect.value = String(rate);
     saveGlobals();
     saveProject(false);
+    showPlaybackOverlay("⏩", t("Playback speed") + " " + rate + "×");
   }
 
   function bumpRate(direction) {
@@ -1782,6 +1787,7 @@
     if (!video.src) return;
     video.currentTime = clamp(video.currentTime + seconds, 0, duration());
     updateTimeUI();
+    showPlaybackOverlay(seconds < 0 ? "◀◀" : "▶▶", t("Seek") + " " + tcAt(video.currentTime));
   }
 
   function stepFrame(direction) {
@@ -2554,22 +2560,35 @@
       renderMarkers();
     }
   });
-  $("#muteBtn").addEventListener("click", () => setVolume(state.volume, !state.muted));
-  $("#volumeSlider").addEventListener("input", (e) => setVolume(+e.target.value, +e.target.value === 0));
-  let volumeToastTimer = null;
-  function showVolumeToast() {
-    const el = $("#volumeToast");
-    if (!el) return;
-    el.textContent = (state.muted || state.volume === 0) ? t("Volume muted") : t("Volume") + " " + Math.round(state.volume * 100) + "%";
+  $("#muteBtn").addEventListener("click", () => { setVolume(state.volume, !state.muted); showVolumeOverlay(); });
+  $("#volumeSlider").addEventListener("input", (e) => { setVolume(+e.target.value, +e.target.value === 0); showVolumeOverlay(); });
+  let playbackOverlayTimer = null;
+  function showPlaybackOverlay(icon, message) {
+    const el = $("#playbackOverlay");
+    el.setAttribute("aria-hidden", "false");
+    $("#playbackOverlayIcon").textContent = icon;
+    $("#playbackOverlayText").textContent = message;
     el.classList.add("show");
-    clearTimeout(volumeToastTimer);
-    volumeToastTimer = setTimeout(() => el.classList.remove("show"), 900);
+    clearTimeout(playbackOverlayTimer);
+    playbackOverlayTimer = setTimeout(() => {
+      el.classList.remove("show");
+      el.setAttribute("aria-hidden", "true");
+      playbackOverlayTimer = setTimeout(() => {
+        $("#playbackOverlayIcon").textContent = "";
+        $("#playbackOverlayText").textContent = "";
+      }, 180);
+    }, 1200);
+  }
+  function showVolumeOverlay() {
+    const muted = state.muted || state.volume === 0;
+    const icon = muted ? "🔇" : (state.volume < 0.5 ? "🔉" : "🔊");
+    showPlaybackOverlay(icon, muted ? t("Volume muted") : t("Volume") + " " + Math.round(state.volume * 100) + "%");
   }
   function nudgeVolume(delta) {
     const base = state.muted ? 0 : state.volume;
     const next = clamp(Math.round((base + delta) * 100) / 100, 0, 1);
     setVolume(next, next === 0 ? true : false);
-    showVolumeToast();
+    showVolumeOverlay();
   }
   $("#videoWrap").addEventListener("wheel", (e) => {
     if (!video.src) return;
@@ -2746,10 +2765,12 @@
     updateTimeUI();
   });
   video.addEventListener("play", () => {
+    if (video.src && !restoringProject) showPlaybackOverlay("▶", t("Playing"));
     updateTimeUI();
     showFullscreenUI();
   });
   video.addEventListener("pause", () => {
+    if (video.src && !restoringProject) showPlaybackOverlay(video.ended ? "■" : "❚❚", t(video.ended ? "Video ended" : "Paused"));
     updateTimeUI();
     clearTimeout(fsHideTimer);
     player.classList.remove("hide-ui");
