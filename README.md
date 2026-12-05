@@ -70,16 +70,17 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
    These keys keep working after you click a button, choose a speed from the menu or drag the volume — the control does not steal the next Space.
    - **Space / K** — play/pause; a single click on the video also toggles playback
    - **J / L** — back/forward by the seek jump (3 s by default)
-   - **← / →** — back/forward by the seek jump (**Shift** = 1 s)
+   - **← / →** — back/forward by the seek jump; hold to keep seeking (**Shift** = 1 s)
    - **, / .** — previous/next frame (pauses playback)
-   - **[ / ]** or **↓ / ↑** — slower/faster
+   - **↓ / ↑** — decrease/increase volume by 5% (hold to repeat; **Shift** = 1%)
+   - **[ / ]** — slower/faster
    - **\\** — reset speed to 1×
    - **F** — real fullscreen (double-click the video also works). Only the video shows; the seek bar and buttons fade away while playing and return when you move the mouse or press a key. The note window still works in fullscreen.
 3. Press **Enter** to save the note, **Shift+Enter** for a new line, **Esc** to cancel.
 4. **Click** a marker to select/highlight it and jump to it. **Double-click** a marker to reopen the note editor. Markers also appear on the exact seek-bar track.
 5. Notes, fps, start timecode, volume, speed and the current playhead are saved automatically in the project, inside its folder in `output/`. Use **Save** or **Ctrl/Cmd+S** to force a save, and **Projects** to rename/delete/re-link. Export a JSON backup to move work between browsers.
 
-The **Seek jump** setting controls how far J/L and the arrow buttons move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
+The **Seek jump** setting controls how far J/L and the left/right arrow keys move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.
 

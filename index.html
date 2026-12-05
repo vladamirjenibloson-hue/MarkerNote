@@ -746,9 +746,10 @@
         <span><kbd>M</kbd></span><span>Pause and add a note at this frame</span>
         <span><kbd>Space</kbd> / <kbd>K</kbd></span><span>Play / pause (single-click the video too)</span>
         <span><kbd>J</kbd> / <kbd>L</kbd></span><span>Back / forward by the seek jump (3 s by default)</span>
-        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Back / forward by the seek jump (1 s with Shift)</span>
+        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Back / forward by the seek jump; hold to keep seeking (1 s with Shift)</span>
         <span><kbd>,</kbd> / <kbd>.</kbd></span><span>Step one frame back / forward</span>
-        <span><kbd>[</kbd> / <kbd>]</kbd> or <kbd>↓</kbd> / <kbd>↑</kbd></span><span>Slower / faster</span>
+        <span><kbd>↓</kbd> / <kbd>↑</kbd></span><span>Lower / raise volume (5%; 1% with Shift)</span>
+        <span><kbd>[</kbd> / <kbd>]</kbd></span><span>Slower / faster</span>
         <span><kbd>\</kbd></span><span>Reset speed to 1×</span>
         <span><kbd>F</kbd></span><span>Real fullscreen; controls hide while playing and reappear on mouse movement</span>
       </div>
@@ -2457,6 +2458,8 @@
     const target = e.target;
     const key = e.key === " " ? " " : e.key.toLowerCase();
     const isGlobal = GLOBAL_KEYS.includes(key) || e.code === "Space";
+    const isArrow = ["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key);
+    if (isArrow && anyDialogOpen()) return;
 
     // A focused button/menu must not swallow Space, K, M or F.
     if (target && target.tagName === "SELECT") {
@@ -2470,7 +2473,12 @@
     }
     if (e.altKey) return; // Alt+Arrow etc. browses history; do not hijack
 
-    if (e.repeat) return;
+    // Let the OS generate repeats for arrow keys, but not for actions such as
+    // play/pause or opening a marker dialog. Suppress repeated Space defaults.
+    if (e.repeat && !isArrow) {
+      if (e.code === "Space" || key === " ") e.preventDefault();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && key === "s") {
       e.preventDefault();
       saveCurrentProject();
@@ -2484,8 +2492,8 @@
     else if (key === "l") seekBy(state.seekStep);
     else if (key === "arrowleft") { e.preventDefault(); seekBy(e.shiftKey ? -1 : -state.seekStep); }
     else if (key === "arrowright") { e.preventDefault(); seekBy(e.shiftKey ? 1 : state.seekStep); }
-    else if (key === "arrowup") { e.preventDefault(); bumpRate(1); }
-    else if (key === "arrowdown") { e.preventDefault(); bumpRate(-1); }
+    else if (key === "arrowup") { e.preventDefault(); nudgeVolume(e.shiftKey ? 0.01 : 0.05); }
+    else if (key === "arrowdown") { e.preventDefault(); nudgeVolume(e.shiftKey ? -0.01 : -0.05); }
     else if (key === "[") bumpRate(-1);
     else if (key === "]") bumpRate(1);
     else if (key === "\\") setRate(1);
@@ -2552,7 +2560,7 @@
   function showVolumeToast() {
     const el = $("#volumeToast");
     if (!el) return;
-    el.textContent = (state.muted || state.volume === 0) ? "Volume muted" : "Volume " + Math.round(state.volume * 100) + "%";
+    el.textContent = (state.muted || state.volume === 0) ? t("Volume muted") : t("Volume") + " " + Math.round(state.volume * 100) + "%";
     el.classList.add("show");
     clearTimeout(volumeToastTimer);
     volumeToastTimer = setTimeout(() => el.classList.remove("show"), 900);
@@ -2709,7 +2717,7 @@
     scrubbing = false;
     updateTimeUI();
   });
-  seek.addEventListener("keydown", () => { scrubbing = true; });
+  seek.addEventListener("keydown", (e) => { if (!e.defaultPrevented) scrubbing = true; });
   seek.addEventListener("keyup", () => {
     scrubbing = false;
     updateTimeUI();
