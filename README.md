@@ -18,7 +18,7 @@ Node.js 22 and npm are needed to build, but **not** to run the packaged applicat
 npm ci
 npm test
 npm start
-npm run dist -- --linux  # or --mac / --win on that operating system
+npm run dist -- --linux --publish never  # or --mac / --win on that operating system
 ```
 
 GitHub Actions builds each OS on its own runner; downloadable artifacts are attached to the workflow run. A push commit containing `[draft-release]` also assembles a draft prerelease after all builds succeed; publish it only after testing on all platforms. Unsigned builds are for testing/distribution at the user's discretion. Playback depends on codecs available in Electron/Chromium, so not every video (especially H.265, MXF or MKV) will play on every platform. Convert to H.264 MP4 if needed.

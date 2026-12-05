@@ -63,13 +63,37 @@ test('desktop saves a path, reopens a project and relinks a missing video', asyn
   assert.equal(projects.size, 1);
   w.close();
 });
-test('browser file picker creates a project', async () => {
+test('browser remembers a file handle, reopens and prompts to relink when missing', async () => {
   const w = setup(); await settle();
   const file = new w.File(['video'], 'clip.mp4', { type: 'video/mp4', lastModified: 44 });
-  // Fake IndexedDB cannot clone browser handle methods, so exercise picker and fallback UI separately.
-  w.showOpenFilePicker = async () => [{ getFile: async () => file }];
+  const handles = new Map(); let pickerCount = 0, missing = false, prompts = 0;
+  w.indexedDB = { open() {
+    const req = {};
+    const db = { close() {}, transaction() {
+      const tx = {};
+      tx.objectStore = () => ({
+        get(key) { const r = {}; setTimeout(() => { r.result = handles.get(key); r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; },
+        put(value, key) { handles.set(key, value); const r = {}; setTimeout(() => { r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; },
+        delete(key) { handles.delete(key); const r = {}; setTimeout(() => { r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; }
+      });
+      return tx;
+    } };
+    setTimeout(() => { req.result = db; req.onsuccess?.(); }, 0); return req;
+  } };
+  const handle = { queryPermission: async () => 'granted', getFile: async () => { if (missing) throw Error('missing'); return file; } };
+  w.showOpenFilePicker = async () => { pickerCount++; return [handle]; };
+  w.confirm = () => { prompts++; return false; };
   w.document.getElementById('openBtn').click(); await settle();
+  assert.equal(pickerCount, 1);
+  assert.equal(handles.size, 1);
+  w.document.getElementById('projectsBtn').click();
+  w.document.querySelector('.project-actions button').click(); await settle();
+  assert.equal(pickerCount, 1);
   assert.equal(w.document.querySelector('#fileName').textContent.includes('clip.mp4'), true);
+  missing = true;
+  w.document.getElementById('projectsBtn').click();
+  w.document.querySelector('.project-actions button').click(); await settle();
+  assert.equal(prompts, 1);
   assert.equal(Object.keys(JSON.parse(w.localStorage.getItem('markernote:v2:projects'))).length, 1);
   w.close();
 });
