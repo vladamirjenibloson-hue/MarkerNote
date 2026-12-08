@@ -497,3 +497,11 @@ test('user-authored marker and annotation text uses automatic direction and surv
   const raw=await new Promise((resolve,reject)=>{const r=new w.FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(blob)}); const item=JSON.parse(raw).markers[0];
   assert.equal(item.title,'عنوان'); assert.equal(item.note,'ملاحظة مع English 123'); assert.equal(item.annotationData.layers[0].text,'مرحبا بالعالم'); w.close();
 });
+
+
+test('desktop build and browser page include the supplied app icon', () => {
+  const config=JSON.parse(fs.readFileSync('package.json','utf8'));
+  assert.equal(config.build.icon,'assets/app-icon.png'); assert.ok(config.build.files.includes('assets/**/*'));
+  const icon=fs.readFileSync(config.build.icon); assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a'); assert.equal(icon.readUInt32BE(16),1024); assert.equal(icon.readUInt32BE(20),1024);
+  const {document}=new JSDOM(html).window; assert.equal(document.querySelector('link[rel=icon]').getAttribute('href'),config.build.icon); assert.equal(document.querySelector('.brand img').getAttribute('src'),config.build.icon);
+});

@@ -10,10 +10,10 @@ const { Readable } = require('node:stream');
 test('desktop project persistence and ranged video access', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'markernote-test-'));
   const handlers = {}, protocols = {};
-  let selected = '';
+  let selected = '', windowOptions;
   const electron = {
     app: { whenReady: () => Promise.resolve(), getPath: () => root, on() {}, quit() {} },
-    BrowserWindow: class { constructor() { this.webContents = { setWindowOpenHandler() {}, on() {} }; } loadFile() {} },
+    BrowserWindow: class { constructor(options) { windowOptions = options; this.webContents = { setWindowOpenHandler() {}, on() {} }; } loadFile() {} },
     dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [selected] }) },
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
     protocol: { registerSchemesAsPrivileged() {}, handle: (name, fn) => { protocols[name] = fn; } }
@@ -22,6 +22,8 @@ test('desktop project persistence and ranged video access', async () => {
   vm.runInNewContext(src, { require: id => id === 'electron' ? electron : require(id), __dirname: path.resolve('desktop'), Response, URL, process, console });
   await new Promise(resolve => setImmediate(resolve));
   try {
+    assert.equal(windowOptions.icon, path.resolve('assets/app-icon.png'));
+    await fs.access(windowOptions.icon);
     selected = path.join(root, 'video.mp4');
     await fs.writeFile(selected, '0123456789');
     const video = await handlers['video:pick']();
