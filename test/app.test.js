@@ -462,7 +462,13 @@ test('marker and annotation dialogs can be resized independently and tools use c
   d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'');
   assert.equal(d.getElementById('annotationTool').hidden,true); assert.equal(d.getElementById('annotationText'),null);
   d.querySelector('[data-tool=box]').click(); assert.equal(d.getElementById('annotationTool').value,'box'); assert.equal(d.querySelector('[data-tool=box]').getAttribute('aria-pressed'),'true');
-  d.querySelector('[data-color="#30c466"]').click(); assert.equal(d.getElementById('annotationColor').value,'#30c466');
+  assert.match(d.querySelector('style').textContent, /#markerModal\.annotation-mode\s*\{\s*width:\s*calc\(100vw - 36px\);\s*height:\s*calc\(100vh - 36px\)/);
+  const drawingButton=d.getElementById('annotationColorButton'), popup=d.getElementById('layerColorPopover');
+  drawingButton.click(); assert.equal(popup.classList.contains('hidden'),false); assert.equal(popup.querySelectorAll('[data-color]').length,132);
+  assert.equal(popup.querySelector('[data-color="#ff3535"]').getAttribute('aria-pressed'),'true');
+  popup.querySelector('[data-color="#30c466"]').click(); assert.equal(d.getElementById('annotationColor').value,'#30c466'); assert.equal(d.activeElement,drawingButton);
+  drawingButton.click(); d.getElementById('layerColorHex').value='#123abc'; d.getElementById('layerColorApply').click(); assert.equal(d.getElementById('annotationColor').value,'#123abc');
+  drawingButton.click(); d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); assert.equal(popup.classList.contains('hidden'),true); assert.equal(d.activeElement,drawingButton);
   d.getElementById('modalLarger').click(); d.getElementById('cancelMarker').click(); d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'620px');
   d.getElementById('cancelMarker').click(); w.close();
 });

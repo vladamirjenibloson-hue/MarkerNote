@@ -31,7 +31,8 @@ test('UXP adapter imports with sequence offset, avoids duplicates and collisions
   const window = {}; const ctx = { window, require: name => name === 'premierepro' ? ppro : name === 'uxp' ? {} : name === './review-core.js' ? core : zip, console };
   vm.runInNewContext(fs.readFileSync('premiere/uxp/host.js','utf8'),ctx);
   const review = manifest([marker('one',90250,90375),marker('two',90500,90500)]);
-  assert.match(await window.MNHost.importMarkers(review,()=>{}), /Imported 2/);
+  await assert.rejects(window.MNHost.importMarkers(review,()=>{}, {project:'other',sequence:'seq'}), /changed/); assert.equal(items.length,0);
+  assert.match(await window.MNHost.importMarkers(review,()=>{}, {project:'project',sequence:'seq'}), /Imported 2/);
   assert.equal(items[0].start.seconds, 10); assert.equal(items[0].duration.seconds, 5); assert.equal(items[0].color, 4); assert.match(items[0].comments, /^note\n\[MarkerNote:one\]/);
   assert.match(await window.MNHost.importMarkers(review,()=>{}), /already linked 2/);
   items[0].start.seconds = 12; await window.MNHost.jump(review.markers[0]); assert.equal(lastJump,12);
@@ -52,6 +53,7 @@ test('CEP host bridge creates range, prevents collision and locates moved marker
   assert.equal(context.MN_add('s1',marker('two',0,0),10,0),'COLLISION');
   items[0].start.ticks='123'; assert.equal(context.MN_jump('one'),'OK'); assert.equal(jump,'123');
   assert.match(context.MN_add('other',m,20,0),/ERROR/);
+  context.app.project.documentID='p'; assert.match(context.MN_add('s1',marker('three',0,0),20,0,'other'),/changed/); assert.equal(items.length,1);
 });
 
 test('review panel opens annotated image on row click and jumps through host', async () => {
@@ -83,7 +85,7 @@ test('compact review menu, search, and import preserve selection and report erro
   const w = dom.window, d = w.document; let imports = 0, opens = 0;
   const bytes = packageZip(manifest([marker('visual', 10, 10, 'images/marker-1.png'), marker('plain', 20, 20)]), {'images/marker-1.png': png});
   w.MNZip = zip; w.MarkerNoteReview = core;
-  w.MNHost = { open: async () => { opens++; return bytes; }, importMarkers: async () => { imports++; throw Error('wrong sequence'); }, jump: async () => {} };
+  w.MNHost = { context: async () => ({project:'p',sequence:'s'}), open: async () => { opens++; return bytes; }, importMarkers: async () => { imports++; throw Error('wrong sequence'); }, jump: async () => {} };
   w.eval(fs.readFileSync('premiere/common/panel.js','utf8'));
   assert.equal(d.getElementById('emptyState').hidden, false);
   assert.equal(d.getElementById('import').disabled, true);
@@ -93,7 +95,7 @@ test('compact review menu, search, and import preserve selection and report erro
   assert.equal(d.getElementById('actionMenu').hidden, true);
   assert.equal(d.activeElement.id, 'menuToggle');
   d.getElementById('openEmpty').click(); await new Promise(r => setTimeout(r, 0));
-  assert.equal(opens, 1); assert.equal(d.getElementById('reviewWorkspace').hidden, false);
+  assert.equal(opens, 1); assert.equal(imports, 1); assert.match(d.getElementById('status').textContent, /Review loaded, but import stopped/); assert.equal(d.getElementById('reviewWorkspace').hidden, false);
   assert.equal(d.getElementById('import').disabled, false);
   d.querySelector('.marker').click();
   assert.equal(d.activeElement.classList.contains('marker-main'), true);
@@ -104,7 +106,7 @@ test('compact review menu, search, and import preserve selection and report erro
   search.value = 'not found'; search.dispatchEvent(new w.Event('input'));
   assert.equal(d.getElementById('noResults').hidden, false);
   d.getElementById('menuToggle').click(); d.getElementById('import').click(); await new Promise(r => setTimeout(r, 0));
-  assert.equal(imports, 1); assert.equal(d.getElementById('actionMenu').hidden, true);
+  assert.equal(imports, 2); assert.equal(d.getElementById('actionMenu').hidden, true);
   assert.match(d.getElementById('status').textContent, /wrong sequence/);
   assert.equal(d.getElementById('import').disabled, false);
   w.close();
@@ -338,4 +340,70 @@ test('macOS CEP installer confirms, installs, backs up, and reports settings fai
     assert.equal(fs.readFileSync(path.join(root,backups[0],'MarkerNoteReview/old-file'),'utf8'),'preserve me');assert.equal(fs.existsSync(path.join(dest,'old-file')),false);
     result=run('YES\n',{FAIL_12:'yes'});assert.equal(result.status,1);assert.match(result.stdout,/CSXS 12 failed/);assert.ok(fs.existsSync(path.join(dest,'CSXS/manifest.xml')));
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('opening a ZIP imports automatically, retries partial failures, and cache restore never imports', async () => {
+  const { JSDOM } = require('jsdom'); let saved = null, imports = 0, calls = [];
+  const bytes = packageZip(manifest([marker('a',25,25),marker('b',50,50)]));
+  const host = {
+    context: async () => ({project:'p',sequence:'s'}), open: async () => bytes,
+    saveCache: async data => { saved = {bytes:data.bytes, state:JSON.parse(JSON.stringify(data.state))}; }, loadCache: async () => saved,
+    importMarkers: async (m, status, expected) => { imports++; calls.push({ ids:m.markers.map(x=>x.id), binding:{...expected} }); if (imports === 1) throw Error('sequence changed after first marker'); return 'Imported 1, already linked 1.'; },
+    jump: async () => {}
+  };
+  async function make() { const w = new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'),{runScripts:'outside-only'}).window; w.MNZip=zip; w.MarkerNoteReview=core; w.MNHost=host; w.eval(fs.readFileSync('premiere/common/panel.js','utf8')); await new Promise(r=>setTimeout(r,10)); return w; }
+  let w=await make(), d=w.document;
+  d.getElementById('openEmpty').click(); await new Promise(r=>setTimeout(r,10));
+  assert.equal(imports,1); assert.deepEqual(calls[0].binding,{project:'p',sequence:'s'}); assert.deepEqual(calls[0].ids,['a','b']);
+  assert.match(d.getElementById('status').textContent,/Review loaded, but import stopped.*already have been created/);
+  d.getElementById('import').click(); await new Promise(r=>setTimeout(r,10)); assert.equal(imports,2);
+  assert.match(d.getElementById('status').textContent,/Imported 1, already linked 1.*Save/); w.close();
+  w=await make(); assert.equal(imports,2); assert.equal(w.document.querySelectorAll('.marker').length,2); assert.match(w.document.getElementById('status').textContent,/restored/); w.close();
+});
+
+test('canceled and invalid opens do not import; no sequence leaves a loaded review for retry', async () => {
+  const { JSDOM } = require('jsdom'); let next = null, binding = null, imports = 0;
+  const w = new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'),{runScripts:'outside-only'}).window, d=w.document;
+  w.MNZip=zip; w.MarkerNoteReview=core;
+  w.MNHost={open:async()=>next,context:async()=>binding,importMarkers:async()=>{imports++;return 'Imported 1.';}};
+  w.eval(fs.readFileSync('premiere/common/panel.js','utf8'));
+  async function click() { d.getElementById('openEmpty').click(); await new Promise(r=>setTimeout(r,5)); }
+  await click(); assert.equal(imports,0); assert.equal(d.getElementById('emptyState').hidden,false);
+  next=Uint8Array.from([1,2,3]); await click(); assert.equal(imports,0); assert.match(d.getElementById('status').textContent,/Could not open package/);
+  next=packageZip(manifest([marker('a',25,25)])); await click(); assert.equal(imports,0); assert.equal(d.getElementById('reviewWorkspace').hidden,false); assert.match(d.getElementById('status').textContent,/Review loaded, but markers were not imported/);
+  binding={project:'p',sequence:'s'}; d.getElementById('import').click(); await new Promise(r=>setTimeout(r,5)); assert.equal(imports,1); w.close();
+});
+
+test('sequence change during ZIP opening prevents automatic writes and concurrent opens', async () => {
+  const { JSDOM } = require('jsdom'); let resolveOpen, opens=0, contexts=0, imports=0;
+  const w = new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'),{runScripts:'outside-only'}).window, d=w.document;
+  w.MNZip=zip; w.MarkerNoteReview=core;
+  w.MNHost={open:()=>{opens++;return new Promise(r=>resolveOpen=r)},context:async()=>({project:'p',sequence:++contexts===1?'s1':'s2'}),importMarkers:async()=>{imports++;return 'ok';}};
+  w.eval(fs.readFileSync('premiere/common/panel.js','utf8')); d.getElementById('openEmpty').click(); d.getElementById('openEmpty').click(); assert.equal(opens,1);
+  resolveOpen(packageZip(manifest([marker('a',25,25)]))); await new Promise(r=>setTimeout(r,5));
+  assert.equal(imports,0); assert.match(d.getElementById('status').textContent,/sequence changed/); assert.equal(d.getElementById('reviewWorkspace').hidden,false); w.close();
+});
+
+test('CEP adapter pins project and sequence for every marker and stops after a context change', async () => {
+  const calls=[]; let project='p'; let writes=0;
+  const w={fflate:zip, __adobe_cep__:{evalScript(call,cb) {
+    calls.push(call);
+    if (call.startsWith('MN_info(')) return cb('OK|s|0|10160640000|p');
+    if (call.startsWith('MN_add(')) { writes++; const args=JSON.parse('['+call.slice(7,-1)+']'); assert.equal(args[4],'p'); if (project !== args[4]) return cb('ERROR|Active project or sequence changed.'); project='other'; return cb('OK'); }
+    cb('ERROR|unexpected');
+  }}};
+  vm.runInNewContext(fs.readFileSync('premiere/cep/host.js','utf8'),{window:w,document:{},Promise,Number,JSON});
+  const m=manifest([marker('a',25,25),marker('b',50,50)]);
+  await assert.rejects(w.MNHost.importMarkers(m,()=>{},{project:'wrong',sequence:'s'}),/changed/); assert.equal(writes,0);
+  await assert.rejects(w.MNHost.importMarkers(m,()=>{},{project:'p',sequence:'s'}),/changed/); assert.equal(writes,2);
+});
+
+test('UXP adapter detects sequence changes immediately before writing', async () => {
+  let current='s', writes=0;
+  const seq={guid:'s',getZeroPoint:async()=>({seconds:0}),getTimebase:async()=>String(254016000000/25)};
+  const project={guid:'p',getActiveSequence:async()=>current==='s'?seq:{guid:'other'},lockedAccess:fn=>fn(),executeTransaction:()=>{writes++;return true;}};
+  const group={getMarkers:async()=>{current='other';return []}};
+  const ppro={Project:{getActiveProject:async()=>project},Markers:{getMarkers:async()=>group},TickTime:{createWithSeconds:seconds=>({seconds})}};
+  const window={}; vm.runInNewContext(fs.readFileSync('premiere/uxp/host.js','utf8'),{window,require:name=>name==='premierepro'?ppro:name==='uxp'?{}:name==='./review-core.js'?core:zip,console});
+  await assert.rejects(window.MNHost.importMarkers(manifest([marker('a',25,25)]),()=>{},{project:'p',sequence:'s'}),/changed/); assert.equal(writes,0);
 });

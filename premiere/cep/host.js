@@ -29,25 +29,30 @@
       const legacy = await cache('load', null, null);
       return legacy && legacy.state && legacy.state.binding && legacy.state.binding.project === binding.project && legacy.state.binding.sequence === binding.sequence ? legacy : null;
     },
-    open: () => new Promise(resolve => {
+    open: () => new Promise((resolve, reject) => {
       const input = document.getElementById('file'); input.value = '';
-      input.onchange = () => { const file = input.files[0]; if (!file) return resolve(null); const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsArrayBuffer(file); };
-      input.click();
+      let settled = false, reading = false;
+      function finish(value, error) { if (settled) return; settled = true; window.removeEventListener('focus', onFocus); input.onchange = input.oncancel = null; error ? reject(error) : resolve(value); }
+      function onFocus() { setTimeout(() => { if (!reading && !input.files.length) finish(null); }, 500); }
+      input.oncancel = () => finish(null);
+      input.onchange = () => { const file = input.files[0]; if (!file) return finish(null); reading = true; const r = new FileReader(); r.onload = () => finish(r.result); r.onerror = () => finish(null, Error('Could not read the review ZIP.')); r.readAsArrayBuffer(file); };
+      window.addEventListener('focus', onFocus); input.click();
     }),
     context: async () => { const parts = (await bridge('MN_context', [])).split('|'); return { project: parts[1], sequence: parts[2] }; },
     deleteMarker: async (binding, item) => { await bridge('MN_delete', [binding.project, binding.sequence, item.id]); },
     updateMarker: async (binding, item, name, comment) => { await bridge('MN_update', [binding.project, binding.sequence, item.id, name, comment]); },
     addAtPlayhead: async (binding, item, fps) => { const result = await bridge('MN_add_at_playhead', [binding.project, binding.sequence, item, fps]); return Number(result.split('|')[1]); },
-    importMarkers: async (manifest, status) => {
+    importMarkers: async (manifest, status, expected) => {
       const info = (await bridge('MN_info', [])).split('|');
-      const sequenceId = info[1], zero = Number(info[2]) / 254016000000, fps = 254016000000 / Number(info[3]);
+      const sequenceId = info[1], zero = Number(info[2]) / 254016000000, fps = 254016000000 / Number(info[3]), projectId = info[4];
+      if (!projectId || (expected && (expected.project !== projectId || expected.sequence !== sequenceId))) throw Error('Active project or sequence changed.');
       if (!Number.isFinite(zero) || !Number.isFinite(fps) || Math.abs(fps - manifest.fps) > .001) throw Error('Sequence frame rate does not match the package.');
       const positions = manifest.markers.map(m => ({ m, seconds: m.startFrame / manifest.fps - zero, duration: (m.endFrame - m.startFrame) / manifest.fps }));
       if (positions.some(p => p.seconds < -0.000001)) throw Error('A marker is before the sequence start. Check the sequence timecode and clip offset.');
       let added = 0, skipped = 0, collisions = 0;
       for (const p of positions) {
         status('Importing ' + (added + skipped + collisions + 1) + ' / ' + positions.length + '…');
-        const result = await bridge('MN_add', [sequenceId, p.m, Math.max(0, p.seconds), p.duration]);
+        const result = await bridge('MN_add', [sequenceId, p.m, Math.max(0, p.seconds), p.duration, projectId]);
         if (result === 'OK') added++; else if (result === 'SKIP') skipped++; else if (result === 'COLLISION') collisions++; else throw Error('Unexpected Premiere response: ' + result);
       }
       return 'Imported ' + added + ', already linked ' + skipped + ', skipped existing time collisions ' + collisions + '.';
