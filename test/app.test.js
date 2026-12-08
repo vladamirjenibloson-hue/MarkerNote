@@ -9,9 +9,10 @@ const appScript = html.match(/<script>\s*\(\(\) => \{[\s\S]*?<\/script>/)[0].rep
 const i18n = fs.readFileSync('i18n.js', 'utf8');
 const zipScript = fs.readFileSync('vendor/fflate.js', 'utf8');
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
-function setup(desktop) {
+function setup(desktop, storage = {}) {
   const dom = new JSDOM(html, { url: 'http://localhost:8081', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
+  for (const [key, value] of Object.entries(storage)) w.localStorage.setItem(key, value);
   w.requestAnimationFrame = () => 1;
   w.indexedDB = new IDBFactory();
   w.fetch = async () => { throw new Error('offline'); };
@@ -513,4 +514,40 @@ test('user-authored marker and annotation text uses automatic direction and surv
   let blob;w.URL.createObjectURL=b=>{blob=b;return 'blob:export'};w.HTMLAnchorElement.prototype.click=function(){};change(w,'exportFormat','json');d.getElementById('exportBtn').click();
   const raw=await new Promise((resolve,reject)=>{const r=new w.FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(blob)}); const item=JSON.parse(raw).markers[0];
   assert.equal(item.title,'عنوان'); assert.equal(item.note,'ملاحظة مع English 123'); assert.equal(item.annotationData.layers[0].text,'مرحبا بالعالم'); w.close();
+});
+
+test('annotation divider resizes fields with pointer and keyboard, respects limits and remembers preference', async () => {
+  const w=setup(); await settle(); const d=w.document, video=d.getElementById('video'); video.src='blob:video';
+  Object.defineProperties(video,{readyState:{value:4},duration:{value:60},videoWidth:{value:1920},videoHeight:{value:1080}});
+  w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},clearRect(){}}); w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,iVBORw0KGgo=';
+  const layout=d.querySelector('.marker-modal-content'), fields=d.getElementById('markerFields'), frame=d.getElementById('annotationSection'), divider=d.getElementById('annotationDivider');
+  let width=1200, rtl=false;
+  layout.getBoundingClientRect=()=>({width,left:0,right:width});
+  fields.getBoundingClientRect=()=>{const desired=parseInt(layout.style.getPropertyValue('--annotation-fields-width'))||340, actual=Math.max(260,Math.min(width-336,desired));return {width:actual,left:rtl?0:width-actual,right:rtl?actual:width};};
+  frame.getBoundingClientRect=()=>({left:rtl?500:0});
+  divider.setPointerCapture=()=>{};
+  function pointer(type,x,id=1) { const event=new w.MouseEvent(type,{bubbles:true,button:0,clientX:x}); Object.defineProperty(event,'pointerId',{value:id}); divider.dispatchEvent(event); }
+  d.getElementById('annotateBtn').click(); assert.equal(divider.getAttribute('role'),'separator'); assert.equal(divider.getAttribute('aria-controls'),'markerFields');
+  pointer('pointerdown',860); pointer('pointermove',760); pointer('pointerup',760); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'440px');
+  assert.equal(w.localStorage.getItem('markernote:annotation-fields-width'),'440'); assert.equal(divider.getAttribute('aria-valuenow'),'440');
+  pointer('pointerdown',760); pointer('pointermove',-1000); pointer('pointercancel',-1000); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'864px');
+  divider.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true})); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'260px');
+  divider.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true})); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'270px');
+  rtl=true; divider.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true,cancelable:true})); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'320px');
+  rtl=false; divider.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true})); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'864px');
+  width=900; w.dispatchEvent(new w.Event('resize')); assert.equal(fields.getBoundingClientRect().width,564); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'864px');
+  width=1200; w.dispatchEvent(new w.Event('resize')); assert.equal(fields.getBoundingClientRect().width,864);
+  d.getElementById('cancelMarker').click(); d.getElementById('addBtn').click(); assert.equal(d.getElementById('markerModal').classList.contains('annotation-mode'),false); d.getElementById('cancelMarker').click();
+  d.getElementById('annotateBtn').click(); assert.equal(layout.style.getPropertyValue('--annotation-fields-width'),'864px');
+  change(w,'languageSelect','ar'); assert.notEqual(divider.getAttribute('aria-label'),'Resize annotation panels');
+  const css=d.querySelector('style').textContent; assert.match(css,/@container markerDialog \(max-width: 800px\)[\s\S]*?\.annotation-divider \{ display: none; \}/);
+  w.close();
+});
+
+
+test('annotation divider restores saved width on startup and ignores invalid stored values', async () => {
+  let w=setup(null, {'markernote:annotation-fields-width':'520'}); await settle();
+  assert.equal(w.document.querySelector('.marker-modal-content').style.getPropertyValue('--annotation-fields-width'),'520px'); w.close();
+  w=setup(null, {'markernote:annotation-fields-width':'Infinity'}); await settle();
+  assert.equal(w.document.querySelector('.marker-modal-content').style.getPropertyValue('--annotation-fields-width'),'340px'); w.close();
 });
