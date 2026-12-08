@@ -104,25 +104,46 @@
     $('summary').textContent = next.manifest.markers.length + ' markers · ' + next.manifest.fpsKey + ' fps';
     status('Review loaded. Check the active sequence and frame rate before importing.'); render(); persist();
   }
+  // A user-selected ZIP is imported immediately. Cached restores call load()
+  // directly and must never mutate a sequence on startup or context changes.
+  async function runImport(expected) {
+    status('Checking the active sequence…');
+    if (!window.MNHost.context) throw Error('Cannot identify the active project and sequence safely.');
+    const binding = await window.MNHost.context();
+    if (!binding || !binding.project || !binding.sequence) throw Error('Open a saved project and an active sequence first.');
+    if (expected && (expected.project !== binding.project || expected.sequence !== binding.sequence)) throw Error('Active project or sequence changed.');
+    if (state.binding && (state.binding.project !== binding.project || state.binding.sequence !== binding.sequence)) throw Error('Active project or sequence changed.');
+    const filtered = Object.assign({}, review.manifest, { markers: visibleMarkers() });
+    const result = await window.MNHost.importMarkers(filtered, msg => status(msg), binding);
+    const now = await window.MNHost.context();
+    if (!now || now.project !== binding.project || now.sequence !== binding.sequence) throw Error('Active project or sequence changed.');
+    state.binding = binding; state.cacheBinding = binding; persist(); render(); status(result + ' Save the Premiere project.');
+  }
   async function openPackage() {
     if (busy) return;
-    menu(false);
+    menu(false); busy = true; $('import').disabled = true;
     const generation = ++loadingGeneration;
-    try { const bytes = await window.MNHost.open(); if (bytes && generation === loadingGeneration) { if (window.MNHost.context) { try { activeBinding = await window.MNHost.context(); } catch (_) { activeBinding = null; } } if (generation === loadingGeneration) await load(bytes, state); } } catch (e) { status('Could not open package: ' + e.message); }
+    try {
+      const bytes = await window.MNHost.open();
+      if (!bytes || generation !== loadingGeneration) return;
+      let binding = null, contextError = null;
+      try { binding = window.MNHost.context ? await window.MNHost.context() : null; } catch (e) { contextError = e; }
+      if (generation !== loadingGeneration) return;
+      activeBinding = binding;
+      await load(bytes, binding ? state : null);
+      $('import').disabled = true;
+      if (!binding || !binding.project || !binding.sequence) { status('Review loaded, but markers were not imported. Open a saved project and active sequence, then choose Import markers. ' + (contextError ? contextError.message : '')); return; }
+      try { await runImport(binding); }
+      catch (e) { status('Review loaded, but import stopped: ' + e.message + ' Some markers may already have been created; retry skips linked markers.'); }
+    } catch (e) { status('Could not open package: ' + e.message); }
+    finally { busy = false; $('import').disabled = !review; }
   }
   $('open').onclick = openPackage; $('openEmpty').onclick = openPackage;
   $('search').addEventListener('input', render);
   $('import').onclick = async () => {
     if (!review || busy) return; menu(false); busy = true; $('import').disabled = true;
-    try {
-      status('Checking the active sequence…');
-      const binding = window.MNHost.context ? await window.MNHost.context() : null;
-      if (state.binding && binding && (state.binding.project !== binding.project || state.binding.sequence !== binding.sequence)) throw Error('Active project or sequence changed.');
-      const filtered = Object.assign({}, review.manifest, { markers: visibleMarkers() });
-      const result = await window.MNHost.importMarkers(filtered, msg => status(msg));
-      if (binding && window.MNHost.context) { const now = await window.MNHost.context(); if (now.project !== binding.project || now.sequence !== binding.sequence) throw Error('Active project or sequence changed.'); state.binding = binding; state.cacheBinding = binding; persist(); }
-      updateActions(); status(result + ' Save the Premiere project.');
-    } catch (e) { status('Import stopped: ' + e.message + ' Some markers may already have been created; retry skips linked markers.'); }
+    try { await runImport(); }
+    catch (e) { status('Import stopped: ' + e.message + ' Some markers may already have been created; retry skips linked markers.'); }
     finally { busy = false; $('import').disabled = !review; }
   };
   function frameTimecode(frame, manifest) {
@@ -205,11 +226,11 @@
   async function syncContext() {
     if (syncing || busy || !window.MNHost.loadCache) return;
     syncing = true;
+    const generation = loadingGeneration;
     try {
       const binding = window.MNHost.context ? await window.MNHost.context() : null;
       if (binding && activeBinding && binding.project === activeBinding.project && binding.sequence === activeBinding.sequence) return;
       if (!binding && activeBinding) return;
-      const generation = loadingGeneration;
       await cacheQueue;
       const saved = await window.MNHost.loadCache(binding);
       if (generation !== loadingGeneration || busy) return;
@@ -223,7 +244,7 @@
       } else {
         clearReview(); status('No review saved for this sequence. Open a review ZIP.');
       }
-    } catch (e) { status('Could not restore review progress: ' + e.message + '. Check the active project or open the original ZIP.'); }
+    } catch (e) { if (generation === loadingGeneration && !busy) status('Could not restore review progress: ' + e.message + '. Check the active project or open the original ZIP.'); }
     finally { syncing = false; }
   }
   window.MNLoadReview = load;

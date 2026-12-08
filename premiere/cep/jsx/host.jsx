@@ -3,16 +3,17 @@ var MN_TICKS = 254016000000;
 function MN_sequence() { return app.project && app.project.activeSequence; }
 function MN_info() {
     var s = MN_sequence(); if (!s) return 'ERROR|Open a sequence in Premiere first.';
-    return 'OK|' + s.sequenceID + '|' + s.zeroPoint + '|' + s.timebase;
+    if (!app.project.documentID) return 'ERROR|Open a saved project first.';
+    return 'OK|' + s.sequenceID + '|' + s.zeroPoint + '|' + s.timebase + '|' + app.project.documentID;
 }
 function MN_find(s, tag) {
     var m = s.markers.getFirstMarker();
     while (m) { if (String(m.comments || '').indexOf(tag) >= 0) return m; m = s.markers.getNextMarker(m); }
     return null;
 }
-function MN_add(sequenceId, m, seconds, duration) {
+function MN_add(sequenceId, m, seconds, duration, projectId) {
     try {
-        var s = MN_sequence(); if (!s || String(s.sequenceID) !== sequenceId) return 'ERROR|Active sequence changed.';
+        var s = MN_sequence(); if (!s || String(s.sequenceID) !== sequenceId || (projectId && String(app.project.documentID) !== projectId)) return 'ERROR|Active project or sequence changed.';
         var tag = '[MarkerNote:' + m.id + ']'; if (MN_find(s, tag)) return 'SKIP';
         // Premiere may reuse a marker at the same position. Do not overwrite it.
         var existing = s.markers.getFirstMarker();
@@ -72,7 +73,7 @@ function MN_add_at_playhead(projectId, sequenceId, m, fpsExpected) {
         if (!isFinite(fps) || !isFinite(zero) || !isFinite(seconds) || seconds < 0 || Math.abs(fps - fpsExpected) > 0.001) return 'ERROR|Invalid playhead or sequence frame rate mismatch.';
         var frame = Math.round((seconds + zero) * fpsExpected);
         if (frame < 0 || frame > 100000000) return 'ERROR|Playhead is outside supported range.';
-        var result = MN_add(sequenceId, m, seconds, 0);
+        var result = MN_add(sequenceId, m, seconds, 0, projectId);
         if (result !== 'OK') return result === 'COLLISION' ? 'ERROR|A marker already exists at the playhead.' : 'ERROR|Could not create marker: ' + result;
         return 'OK|' + frame;
     } catch (e) { return 'ERROR|' + String(e); }

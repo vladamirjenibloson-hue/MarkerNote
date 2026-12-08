@@ -83,9 +83,10 @@
       try { project.lockedAccess(() => { const action = created.createSetColorByIndexAction(item.color); project.executeTransaction(c => c.addAction(action), 'Set MarkerNote marker color'); }); } catch (_) { /* marker remains valid with default color */ }
       return frame;
     },
-    importMarkers: async (manifest, status) => {
+    importMarkers: async (manifest, status, expected) => {
       const { project, sequence } = await active();
       const seqId = String(sequence.guid), projectId = String(project.guid);
+      if (expected && (expected.project !== projectId || expected.sequence !== seqId)) throw Error('Active project or sequence changed.');
       const zero = (await sequence.getZeroPoint()).seconds;
       const fps = 254016000000 / Number(await sequence.getTimebase());
       if (!Number.isFinite(zero) || !Number.isFinite(fps) || Math.abs(fps - manifest.fps) > .001) throw Error('Sequence frame rate does not match the package.');
@@ -101,6 +102,8 @@
         const existing = await group.getMarkers();
         if (find(existing, p.m.id)) { skipped++; continue; }
         if (existing.some(m => Math.abs(m.getStart().seconds - p.seconds) < .000001)) { collisions++; continue; }
+        const beforeWrite = await active();
+        if (String(beforeWrite.project.guid) !== projectId || String(beforeWrite.sequence.guid) !== seqId) throw Error('Active project or sequence changed.');
         let committed = false;
         project.lockedAccess(() => {
           const action = group.createAddMarkerAction(p.m.name, p.m.type === 'Web Link' ? 'WebLink' : p.m.type,
@@ -111,6 +114,8 @@
         added++;
         const created = find(await group.getMarkers(), p.m.id);
         if (!created) throw Error('Marker created but not found for verification.');
+        const beforeColor = await active();
+        if (String(beforeColor.project.guid) !== projectId || String(beforeColor.sequence.guid) !== seqId) throw Error('Active project or sequence changed.');
         try {
           let colored = false;
           project.lockedAccess(() => {
