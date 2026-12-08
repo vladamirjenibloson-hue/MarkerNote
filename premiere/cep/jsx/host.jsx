@@ -28,9 +28,10 @@ function MN_add(sequenceId, m, seconds, duration) {
         return 'OK';
     } catch (e) { return 'ERROR|' + String(e); }
 }
-function MN_jump(id) {
+function MN_jump(id, projectId, sequenceId) {
     try {
         var s = MN_sequence(); if (!s) return 'ERROR|Open the sequence first.';
+        if (projectId && (String(app.project.documentID) !== projectId || String(s.sequenceID) !== sequenceId)) return 'ERROR|Active project or sequence changed.';
         var marker = MN_find(s, '[MarkerNote:' + id + ']');
         if (!marker) return 'ERROR|Linked marker not found in the active sequence. Import it first, or restore its MarkerNote ID in the comments.';
         return s.setPlayerPosition(marker.start.ticks) ? 'OK' : 'ERROR|Premiere could not move the playhead.';

@@ -448,14 +448,14 @@
   .annotation-palette { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .annotation-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line); border-radius: 50%; }
   .annotation-swatch:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
-  .annotation-layers { margin-top: 12px; padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+  .annotation-layers { margin-bottom: 14px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
   .annotation-layers h4 { margin: 0 0 8px; }
   .layer-list { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
   .layer-row { display: flex; gap: 5px; align-items: center; }
   .layer-row button:first-child { text-align: left; flex: 1; min-width: 0; }
   .layer-row button[aria-pressed="true"] { border-color: var(--accent2); }
   .layer-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-  .layer-edit input[type=text] { min-width: 120px; flex: 1; }
+  .layer-edit input[type=text], .layer-edit textarea { width: 100%; min-width: 0; }
 
   #annotationSection { min-width: 0; }
   #markerModal.annotation-mode { width: min(1320px, 96vw); }
@@ -694,11 +694,11 @@
         </div>
         <div class="annotation-stage"><canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas></div>
         <p class="hint annotation-hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
-        <div class="annotation-layers"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
-          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><input id="layerText" type="text" maxlength="160" aria-label="Layer text" placeholder="Layer text"><button id="layerApply" type="button">Apply changes</button><button id="layerDelete" type="button">Delete layer</button></div>
-        </div>
       </div>
       <div class="marker-fields">
+        <div id="annotationLayers" class="annotation-layers hidden"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
+          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
+        </div>
         <div class="row">
           <label class="field">Start timecode
             <input id="mStart" class="mono" type="text" spellcheck="false">
@@ -1034,14 +1034,16 @@
   function markerFields(m, index) {
     const title = (m.title || "").trim();
     const note = (m.note || "").trim();
-    if (title) return { name: title, description: note };
-    if (!note) return { name: "Marker " + (index + 1), description: "" };
+    const layerNotes = m.annotationData && Array.isArray(m.annotationData.layers) ? m.annotationData.layers.map((layer, i) => layer && typeof layer.note === "string" && layer.note.trim() ? (i + 1) + ". " + layer.note.trim() : "").filter(Boolean).join("\n") : "";
+    const appendLayers = description => [description, layerNotes].filter(Boolean).join("\n\n");
+    if (title) return { name: title, description: appendLayers(note) };
+    if (!note) return { name: "Marker " + (index + 1), description: layerNotes };
     const lines = note.split("\n");
     const first = lines[0].trim();
     const rest = lines.slice(1).join("\n").trim();
     return {
       name: first.length > 70 ? first.slice(0, 69) + "…" : first,
-      description: first.length > 70 ? note : rest
+      description: appendLayers(first.length > 70 ? note : rest)
     };
   }
 
@@ -1912,7 +1914,8 @@
     const canvas = $("#annotationCanvas"), ctx = canvas.getContext("2d");
     if (!annotationBase || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(annotationBase, 0, 0, canvas.width, canvas.height);
-    for (const stroke of annotationStrokes.concat(annotationDrawing ? [annotationDrawing] : [])) {
+    const strokes = annotationStrokes.concat(annotationDrawing ? [annotationDrawing] : []);
+    for (const [strokeIndex, stroke] of strokes.entries()) {
       if (!stroke.points || !stroke.points.length) continue;
       const first = stroke.points[0], last = stroke.points[stroke.points.length - 1];
       ctx.save(); ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
@@ -1932,6 +1935,10 @@
         ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - size * Math.cos(angle - .5), last.y - size * Math.sin(angle - .5)); ctx.lineTo(last.x - size * Math.cos(angle + .5), last.y - size * Math.sin(angle + .5)); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
+      // Draw a matching numbered badge for every layer, including previews.
+      const r = Math.max(12, canvas.width / 65), bx = Math.max(r, Math.min(canvas.width - r, first.x + r)), by = Math.max(r, Math.min(canvas.height - r, first.y - r));
+      ctx.save(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fillStyle = "#1a2332"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, r / 9); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(r * 1.15) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(strokeIndex + 1), bx, by); ctx.restore();
     }
   }
   function renderAnnotationLayers() {
@@ -1941,8 +1948,8 @@
     $("#layerEdit").classList.toggle("hidden", annotationSelected < 0 || !annotationStrokes[annotationSelected]);
     annotationStrokes.forEach((layer, i) => {
       const row = document.createElement("div"), button = document.createElement("button"); row.className = "layer-row"; button.type = "button";
-      button.textContent = (i + 1) + ". " + layer.tool + (layer.text ? " — " + layer.text : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
-      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.text || ""; renderAnnotationLayers(); });
+      button.textContent = (i + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
+      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.note || ""; $("#layerLabel").value = layer.text || ""; const hasLabel = layer.tool === "text" || layer.tool === "number"; $("#layerLabel").classList.toggle("hidden", !hasLabel); $("#layerLabelTitle").classList.toggle("hidden", !hasLabel); $("#annotationTool").value = "move"; renderAnnotationLayers(); });
       row.appendChild(button); list.appendChild(row);
     });
   }
@@ -1994,6 +2001,7 @@
     const annotationSection = $("#annotationSection");
     const annotated = !!snapshot || !!(marker && marker.annotation);
     annotationSection.classList.toggle("hidden", !annotated);
+    $("#annotationLayers").classList.toggle("hidden", !annotated);
     $("#markerModal").classList.toggle("annotation-mode", annotated);
     if (annotated) $("#modalTitle").textContent = t(marker ? "Edit annotated marker" : "Add annotated marker");
     $("#mStart").disabled = !!snapshot || !!(marker && marker.annotation);
@@ -2145,10 +2153,11 @@
       name.textContent = (m.annotation ? "✎ " : "") + markerName(m, index);
       top.append(tc, dot, name);
       item.appendChild(top);
-      if (m.note) {
+      const displayNote = markerFields(m, index).description;
+      if (displayNote) {
         const note = document.createElement("div");
         note.className = "m-note";
-        note.textContent = m.note;
+        note.textContent = displayNote;
         item.appendChild(note);
       }
       const actions = document.createElement("div");
@@ -2497,6 +2506,7 @@
       ids.add(m.id);
       const fields = markerFields(m, index), startFrame = Math.round(m.time * info.actual) + offsetFrames;
       const endFrame = m.endTime != null && m.endTime > m.time ? Math.round(m.endTime * info.actual) + offsetFrames : startFrame;
+      if (fields.name.length > 1000 || fields.description.length > 10000) throw new Error("Marker title or combined notes are too long for the review package");
       const item = { id: String(m.id), name: fields.name, comment: fields.description, color: m.color, type: m.type || "Comment", startFrame, endFrame, timecode: framesToTC(startFrame, info.nominal, info.drop), image: null };
       if (m.annotation && endFrame === startFrame) {
         const path = "images/marker-" + (index + 1) + ".png";
@@ -2843,11 +2853,13 @@
     if (annotationMove && annotationStrokes[annotationSelected]) { const p = annotationPoint(e), dx = p.x - annotationMove.x, dy = p.y - annotationMove.y; annotationStrokes[annotationSelected].points.forEach(q => { q.x += dx; q.y += dy; }); annotationMove = p; paintAnnotation(); }
     else if (annotationDrawing) { annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); }
   });
-  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = annotationDrawing.text || ""; annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); });
+  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = ""; $("#layerLabel").value = annotationDrawing.text || ""; $("#layerLabel").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); $("#layerLabelTitle").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); });
   annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; annotationMove = null; paintAnnotation(); });
   $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
   document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; }));
-  $("#layerApply").addEventListener("click", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; if (layer.tool === "text" || layer.tool === "number") layer.text = $("#layerText").value.trim(); paintAnnotation(); renderAnnotationLayers(); });
+  $("#layerColor").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; paintAnnotation(); });
+  $("#layerLabel").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.text = $("#layerLabel").value; paintAnnotation(); });
+  $("#layerText").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.note = $("#layerText").value; const button = $("#layerList").children[annotationSelected]?.querySelector("button"); if (button) button.textContent = (annotationSelected + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); });
   $("#layerDelete").addEventListener("click", () => { if (annotationSelected < 0) return; annotationStrokes.splice(annotationSelected, 1); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
   $("#annotateBtn").addEventListener("click", captureAnnotation);
   $("#rangeStartBtn").addEventListener("click", setRangeStart);

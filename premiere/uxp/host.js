@@ -15,17 +15,29 @@
   }
   window.MNHost = {
     saveCache: async value => {
-      const folder = await uxp.storage.localFileSystem.getDataFolder();
-      const zipFile = await folder.createFile('review.zip', { overwrite: true });
+      const folder = await uxp.storage.localFileSystem.getDataFolder(), binding = value.state && (value.state.binding || value.state.cacheBinding);
+      const projectKey = binding ? encodeURIComponent(binding.project) : '';
+      const suffix = binding ? projectKey.length + '-' + projectKey + '-' + encodeURIComponent(binding.sequence) : 'last';
+      if (suffix.length > 180) throw Error('Project identifiers are too long for local storage.');
+      const zipFile = await folder.createFile('review-' + suffix + '.zip', { overwrite: true });
       await zipFile.write(value.bytes, { format: uxp.storage.formats.binary });
-      const stateFile = await folder.createFile('review-state.json', { overwrite: true });
+      const stateFile = await folder.createFile('review-' + suffix + '.json', { overwrite: true });
       await stateFile.write(JSON.stringify(value.state));
     },
-    loadCache: async () => {
+    loadCache: async binding => {
       const folder = await uxp.storage.localFileSystem.getDataFolder();
-      try { const zipFile = await folder.getEntry('review.zip'), stateFile = await folder.getEntry('review-state.json');
-        return { bytes: await zipFile.read({ format: uxp.storage.formats.binary }), state: JSON.parse(await stateFile.read()) };
-      } catch (e) { return null; }
+      const projectKey = binding ? encodeURIComponent(binding.project) : '';
+      const suffix = binding ? projectKey.length + '-' + projectKey + '-' + encodeURIComponent(binding.sequence) : 'last';
+      if (suffix.length > 180) throw Error('Project identifiers are too long for local storage.');
+      async function read(zipName, stateName) {
+        try { const zipFile = await folder.getEntry(zipName), stateFile = await folder.getEntry(stateName);
+          return { bytes: await zipFile.read({ format: uxp.storage.formats.binary }), state: JSON.parse(await stateFile.read()) };
+        } catch (e) { return null; }
+      }
+      const saved = await read('review-' + suffix + '.zip', 'review-' + suffix + '.json');
+      if (saved || !binding) return saved;
+      const legacy = await read('review.zip', 'review-state.json');
+      return legacy && legacy.state && legacy.state.binding && legacy.state.binding.project === binding.project && legacy.state.binding.sequence === binding.sequence ? legacy : null;
     },
     open: async () => {
       const file = await uxp.storage.localFileSystem.getFileForOpening({ types: ['zip'] });
@@ -110,8 +122,10 @@
       }
       return 'Imported ' + added + ', already linked ' + skipped + ', skipped existing time collisions ' + collisions + (colorFailures ? ', colors not applied ' + colorFailures : '') + '.';
     },
-    jump: async item => {
-      const { sequence } = await active(), group = await ppro.Markers.getMarkers(sequence);
+    jump: async (item, binding) => {
+      const { project, sequence } = await active();
+      if (binding && (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence)) throw Error('Active project or sequence changed.');
+      const group = await ppro.Markers.getMarkers(sequence);
       const marker = group && find(await group.getMarkers(), item.id);
       if (!marker) throw Error('Linked marker not found in the active sequence. Import it first, or restore its MarkerNote ID in the comments.');
       if (!await sequence.setPlayerPosition(marker.getStart())) throw Error('Premiere could not move the playhead.');

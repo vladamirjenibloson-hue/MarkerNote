@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const colors = ['#61c070', '#e86868', '#b988e0', '#e89d5d', '#e4c95c', '#e2e2e2', '#6a9df0', '#6ecad2'];
-  let review = null, selected = null, busy = false, bytesForCache = null, state = null, imageFolded = false, cacheQueue = Promise.resolve(), loadingGeneration = 0, formMode = null, formItem = null;
+  let review = null, selected = null, busy = false, bytesForCache = null, state = null, imageFolded = false, cacheQueue = Promise.resolve(), loadingGeneration = 0, formMode = null, formItem = null, activeBinding = null, syncing = false;
   function fingerprint(bytes) { const a = new Uint8Array(bytes); let h = 2166136261; for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); } return a.length + ':' + (h >>> 0); }
   function persist() {
     if (!window.MNHost.saveCache || !bytesForCache) return;
@@ -35,8 +35,8 @@
     $('summary').textContent = visibleMarkers().length + ' markers · ' + (review.manifest.fpsKey || review.manifest.fps) + ' fps';
     $('noResults').hidden = visible.length > 0;
     visible.forEach(m => {
-      const button = node('button', 'marker' + (m === selected ? ' selected' : '') + (state.done[m.id] ? ' done' : '')); button.type = 'button';
-      button.setAttribute('aria-pressed', m === selected ? 'true' : 'false');
+      const row = node('div', 'marker' + (m === selected ? ' selected' : '') + (state.done[m.id] ? ' done' : ''));
+      const button = node('button', 'marker-main'); button.type = 'button'; button.setAttribute('aria-pressed', m === selected ? 'true' : 'false');
       const dot = node('span', 'marker-dot'); dot.style.backgroundColor = colors[m.color] || colors[0]; dot.setAttribute('aria-hidden', 'true');
       const body = node('span', 'marker-body'), top = node('span', 'marker-top');
       top.appendChild(node('span', 'marker-time', m.timecode));
@@ -46,7 +46,19 @@
       if (m.comment) body.appendChild(node('span', 'marker-comment', m.comment));
       button.appendChild(dot); button.appendChild(body);
       if (m.image) { const icon = node('span', 'marker-image-icon', '▧'); icon.title = 'Annotated frame'; icon.setAttribute('aria-label', 'Annotated frame'); button.appendChild(icon); }
-      button.onclick = () => { selected = m; imageFolded = false; $('markerForm').hidden = true; formMode = null; formItem = null; render(); const active = list.querySelector('.marker.selected'); if (active) active.focus(); }; list.appendChild(button);
+      function select(focus) { selected = m; imageFolded = false; $('markerForm').hidden = true; formMode = null; formItem = null; render(); if (focus) { const active = list.querySelector('.marker.selected .marker-main'); if (active) active.focus(); } }
+      button.onclick = () => select(true); row.onclick = event => { if (event.target === row) select(true); }; row.appendChild(button);
+      const actions = node('div', 'marker-actions');
+      function action(name, glyph, label, handler, disabled) {
+        const b = node('button', 'marker-action' + (name === 'done' && state.done[m.id] ? ' is-done' : ''), glyph);
+        b.type = 'button'; b.dataset.action = name; b.title = label; b.setAttribute('aria-label', label + ': ' + m.name); b.disabled = !!disabled;
+        b.onclick = e => { e.stopPropagation(); select(false); handler(m); }; actions.appendChild(b);
+      }
+      action('edit', '✎', 'Edit note', () => showForm('edit'), !state.binding);
+      action('done', state.done[m.id] ? '↶' : '✓', state.done[m.id] ? 'Mark not done' : 'Mark done', toggleDone, false);
+      action('delete', '×', 'Delete marker', item => deleteMarkers([item]), !state.binding);
+      action('jump', '↗', 'Jump to marker', jumpTo, !state.binding);
+      row.appendChild(actions); list.appendChild(row);
     });
     list.scrollTop = scrollTop;
     if (selected) {
@@ -55,7 +67,6 @@
       $('detailTime').textContent = selected.timecode;
       $('foldImage').hidden = !selected.image; $('foldImage').textContent = imageFolded ? 'Show annotated frame ▾' : 'Hide annotated frame ▴'; $('foldImage').setAttribute('aria-expanded', String(!imageFolded));
       $('imageFrame').hidden = !selected.image || imageFolded; $('image').hidden = !selected.image || imageFolded; $('noImage').hidden = !!selected.image;
-      $('done').textContent = state.done[selected.id] ? 'Mark not done' : 'Mark done'; $('deleteOne').disabled = !state.binding; $('editMarker').disabled = !state.binding;
       $('image').src = selected.image ? 'data:image/png;base64,' + base64(review.files[selected.image]) : '';
     }
     updateActions();
@@ -63,8 +74,11 @@
   async function load(bytes, saved) {
     const next = window.MarkerNoteReview.parse(bytes, window.MNZip);
     const key = fingerprint(bytes);
-    state = saved && saved.key === key ? saved : { key, done: {}, deleted: {}, binding: null };
+    const savedBinding = saved && (saved.binding || saved.cacheBinding);
+    const sameBinding = !savedBinding || !activeBinding || (savedBinding.project === activeBinding.project && savedBinding.sequence === activeBinding.sequence);
+    state = saved && saved.key === key && sameBinding ? saved : { key, done: {}, deleted: {}, binding: null };
     if (!state.done || !state.deleted) state = { key, done: {}, deleted: {}, binding: null };
+    state.cacheBinding = state.binding || activeBinding || state.cacheBinding || null;
     state.added = Array.isArray(state.added) ? state.added : []; state.edits = state.edits || {};
     const known = new Set(next.manifest.markers.map(m => m.id));
     state.added.forEach(m => { if (m && typeof m.id === 'string' && !known.has(m.id) && Number.isSafeInteger(m.startFrame) && m.startFrame >= 0 && typeof m.name === 'string' && typeof m.comment === 'string') { next.manifest.markers.push(m); known.add(m.id); } });
@@ -81,7 +95,7 @@
     if (busy) return;
     menu(false);
     const generation = ++loadingGeneration;
-    try { const bytes = await window.MNHost.open(); if (bytes && generation === loadingGeneration) await load(bytes, state); } catch (e) { status('Could not open package: ' + e.message); }
+    try { const bytes = await window.MNHost.open(); if (bytes && generation === loadingGeneration) { if (window.MNHost.context) { try { activeBinding = await window.MNHost.context(); } catch (_) { activeBinding = null; } } if (generation === loadingGeneration) await load(bytes, state); } } catch (e) { status('Could not open package: ' + e.message); }
   }
   $('open').onclick = openPackage; $('openEmpty').onclick = openPackage;
   $('search').addEventListener('input', render);
@@ -90,9 +104,10 @@
     try {
       status('Checking the active sequence…');
       const binding = window.MNHost.context ? await window.MNHost.context() : null;
+      if (state.binding && binding && (state.binding.project !== binding.project || state.binding.sequence !== binding.sequence)) throw Error('Active project or sequence changed.');
       const filtered = Object.assign({}, review.manifest, { markers: visibleMarkers() });
       const result = await window.MNHost.importMarkers(filtered, msg => status(msg));
-      if (binding && window.MNHost.context) { const now = await window.MNHost.context(); if (now.project !== binding.project || now.sequence !== binding.sequence) throw Error('Active project or sequence changed.'); state.binding = binding; persist(); }
+      if (binding && window.MNHost.context) { const now = await window.MNHost.context(); if (now.project !== binding.project || now.sequence !== binding.sequence) throw Error('Active project or sequence changed.'); state.binding = binding; state.cacheBinding = binding; persist(); }
       updateActions(); status(result + ' Save the Premiere project.');
     } catch (e) { status('Import stopped: ' + e.message + ' Some markers may already have been created; retry skips linked markers.'); }
     finally { busy = false; $('import').disabled = !review; }
@@ -114,7 +129,6 @@
     $('markerForm').hidden = false; $('formName').focus();
   }
   $('addMarker').onclick = () => showForm('add');
-  $('editMarker').onclick = () => { if (selected) showForm('edit'); };
   $('formCancel').onclick = () => { $('markerForm').hidden = true; formMode = null; formItem = null; };
   $('markerForm').onsubmit = async event => {
     event.preventDefault(); if (busy || !review || !state.binding || !formMode) return;
@@ -137,7 +151,15 @@
     finally { busy = false; $('formSave').disabled = false; }
   };
   $('foldImage').onclick = () => { imageFolded = !imageFolded; render(); };
-  $('done').onclick = () => { if (!selected || busy) return; state.done[selected.id] = !state.done[selected.id]; persist(); render(); };
+  async function requireBinding() {
+    if (!state || !state.binding) throw Error('Import this review into the active sequence first.');
+    if (window.MNHost.context) { const now = await window.MNHost.context(); if (now.project !== state.binding.project || now.sequence !== state.binding.sequence) throw Error('Active project or sequence changed.'); }
+  }
+  async function toggleDone(item) {
+    if (busy) return;
+    try { const expected = state.binding || state.cacheBinding; if (expected && window.MNHost.context) { const now = await window.MNHost.context(); if (now.project !== expected.project || now.sequence !== expected.sequence) throw Error('Active project or sequence changed.'); } state.done[item.id] = !state.done[item.id]; persist(); render(); }
+    catch (e) { status('Could not mark note: ' + e.message); }
+  }
   async function deleteMarkers(targets) {
     menu(false); if (!review || busy || !state.binding || !targets.length) return;
     if (!window.confirm('Delete ' + targets.length + ' note(s) and their linked markers from the active Premiere sequence? This cannot be undone in the panel. Save a project backup first.')) return;
@@ -153,15 +175,37 @@
     finally { busy = false; updateActions(); }
   }
   $('deleteDone').onclick = () => deleteMarkers(visibleMarkers().filter(m => state.done[m.id]));
-  $('deleteOne').onclick = () => { if (selected) deleteMarkers([selected]); };
-  $('jump').onclick = async () => {
-    if (!selected) return;
-    try { await window.MNHost.jump(selected); status('Jumped to the linked marker in the active sequence.'); }
+  async function jumpTo(item) {
+    try { await requireBinding(); await window.MNHost.jump(item, state.binding); status('Jumped to the linked marker in the active sequence.'); }
     catch (e) { status('Could not jump: ' + e.message); }
-  };
-  window.MNLoadReview = load;
-  if (window.MNHost.loadCache) {
-    const generation = loadingGeneration;
-    window.MNHost.loadCache().then(saved => { if (saved && saved.bytes && generation === loadingGeneration) return load(saved.bytes, saved.state); }).catch(e => status('Could not restore the last review: ' + e.message));
   }
+  function clearReview() {
+    review = null; state = null; selected = null; bytesForCache = null; $('reviewWorkspace').hidden = true; $('emptyState').hidden = false; $('import').disabled = true; $('deleteDone').disabled = true;
+  }
+  async function syncContext() {
+    if (syncing || busy || !window.MNHost.loadCache) return;
+    syncing = true;
+    try {
+      const binding = window.MNHost.context ? await window.MNHost.context() : null;
+      if (binding && activeBinding && binding.project === activeBinding.project && binding.sequence === activeBinding.sequence) return;
+      if (!binding && activeBinding) return;
+      const generation = loadingGeneration;
+      await cacheQueue;
+      const saved = await window.MNHost.loadCache(binding);
+      if (generation !== loadingGeneration || busy) return;
+      if (saved && saved.bytes && saved.state && saved.state.key !== fingerprint(saved.bytes)) { clearReview(); activeBinding = binding; throw Error('Cached ZIP and progress do not match'); }
+      activeBinding = binding;
+      if (saved && saved.bytes && (!binding || (saved.state && (saved.state.binding || saved.state.cacheBinding) && (saved.state.binding || saved.state.cacheBinding).project === binding.project && (saved.state.binding || saved.state.cacheBinding).sequence === binding.sequence))) {
+        await load(saved.bytes, saved.state); status('Review and progress restored for the active project and sequence.');
+      } else if (review && state && !state.binding && (!state.cacheBinding || !binding || (state.cacheBinding.project === binding.project && state.cacheBinding.sequence === binding.sequence))) {
+        // A newly opened package may be waiting for its first import.
+        state.cacheBinding = binding; persist();
+      } else {
+        clearReview(); status('No review saved for this sequence. Open a review ZIP.');
+      }
+    } catch (e) { status('Could not restore review progress: ' + e.message + '. Check the active project or open the original ZIP.'); }
+    finally { syncing = false; }
+  }
+  window.MNLoadReview = load;
+  if (window.MNHost.loadCache) { syncContext(); if (window.MNHost.context) window.setInterval(syncContext, 3000); }
 })();

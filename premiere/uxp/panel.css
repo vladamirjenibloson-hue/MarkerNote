@@ -42,7 +42,7 @@ button:disabled { opacity: .42; cursor: default; }
 #search { min-width: 0; width: 100%; color: #e8e9eb; border: 0; outline: none; background: transparent; }
 #search::placeholder { color: #81868e; }
 .marker-list { min-height: 0; max-height: 32vh; overflow-y: auto; border-top: 1px solid #34363a; border-bottom: 1px solid #34363a; }
-.marker { width: 100%; display: flex; align-items: flex-start; gap: 9px; padding: 10px 14px; border: 0; border-bottom: 1px solid #303236; border-left: 3px solid transparent; background: transparent; color: #d9dbdf; text-align: left; }
+.marker { width: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 9px; padding: 10px 14px; border: 0; border-bottom: 1px solid #303236; border-left: 3px solid transparent; background: transparent; color: #d9dbdf; text-align: left; }
 .marker:hover { background: #303238; }
 .marker.selected { background: #303e50; border-left-color: #80aef6; }
 .marker-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; }
@@ -85,3 +85,9 @@ button:disabled { opacity: .42; cursor: default; }
 .marker-form input, .marker-form textarea { display: block; width: 100%; margin-top: 5px; padding: 7px; border: 1px solid #545963; border-radius: 4px; background: #1c1e21; color: #f0f0f0; }
 .marker-form p { color: #a5abb4; line-height: 1.4; }
 .list-header .done-button { margin: 0 7px 0 0; white-space: nowrap; }
+
+.marker-main { display: flex; flex: 1 1 100%; gap: 9px; align-items: flex-start; min-width: 0; color: inherit; background: transparent; border: 0; padding: 0; text-align: left; }
+.marker-actions { display: flex; gap: 4px; margin: 8px 0 0 17px; }
+.marker-action { width: 29px; height: 26px; padding: 0; border: 1px solid #4b4e55; border-radius: 4px; background: #303338; color: #d7dce4; font-size: 15px; line-height: 1; }
+.marker-action:not(:disabled):hover { background: #4a505a; color: white; }
+.marker-action.is-done { color: #9dd5b2; border-color: #668975; }

@@ -1,6 +1,7 @@
 // UI translations. Marker data, timecodes and export format tokens stay unchanged.
 window.MarkerNoteI18n = (() => {
   const pairs = [
+    ['Drawing text','نص الرسم','Qoraalka sawirka'], ['Layer note','ملاحظة الطبقة','Qoraalka lakabka'],
     ['Line','خط','Xariiq'], ['Ellipse','شكل بيضاوي','Qaab ukun'], ['Highlighter','تمييز','Muujiye'], ['Text','نص','Qoraal'], ['Number','رقم','Lambar'],
     ['Move selected layer','تحريك الطبقة المحددة','Dhaqaaji lakabka la doortay'], ['Custom color','لون مخصص','Midab gaar ah'], ['Text / number','نص / رقم','Qoraal / lambar'],
     ['Annotation layers','طبقات الرسم','Lakabyada sawirka'], ['No editable layers yet.','لا توجد طبقات قابلة للتعديل بعد.','Weli ma jiraan lakabyo la tafatiri karo.'],

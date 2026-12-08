@@ -394,7 +394,8 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
 
 test('annotation layers can be created, recolored, moved, deleted and saved as editable data', async () => {
   const w = setup(); await settle(); const d = w.document;
-  w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {}, save() {}, restore() {}, ellipse() {}, arc() {}, fillText() {} });
+  const painted = [];
+  w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {}, save() {}, restore() {}, ellipse() {}, arc() {}, fillText(text) { painted.push(text); } });
   const png = 'data:image/png;base64,iVBORw0KGgo=';
   w.HTMLCanvasElement.prototype.toDataURL = () => png;
   w.HTMLCanvasElement.prototype.setPointerCapture = () => {};
@@ -406,23 +407,28 @@ test('annotation layers can be created, recolored, moved, deleted and saved as e
   const point = (name,x,y) => canvas.dispatchEvent(new w.MouseEvent(name, {clientX:x,clientY:y,button:0,bubbles:true}));
   change(w,'annotationTool','text'); d.getElementById('annotationText').value = 'Fix this';
   point('pointerdown', 100, 200); point('pointerup',100,200);
-  assert.match(d.getElementById('layerList').textContent, /Fix this/);
-  d.getElementById('layerColor').value = '#3598ff'; d.getElementById('layerText').value = 'New label'; d.getElementById('layerApply').click();
+  assert.match(d.getElementById('layerList').textContent, /1\. text/);
+  d.getElementById('layerColor').value = '#3598ff'; d.getElementById('layerColor').dispatchEvent(new w.Event('input')); d.getElementById('layerLabel').value = 'New label'; d.getElementById('layerLabel').dispatchEvent(new w.Event('input')); d.getElementById('layerText').value = 'Fix color'; d.getElementById('layerText').dispatchEvent(new w.Event('input'));
   change(w,'annotationTool','move'); point('pointerdown',100,200); point('pointermove',120,230); point('pointerup',120,230);
   change(w,'annotationTool','ellipse'); point('pointerdown',200,200); point('pointerup',300,300);
+  assert.ok(painted.includes('1')); assert.ok(painted.includes('2'));
   assert.equal(d.querySelectorAll('.layer-row').length, 2); d.getElementById('layerDelete').click(); assert.equal(d.querySelectorAll('.layer-row').length,1);
   d.getElementById('saveMarker').click();
   let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
   change(w,'exportFormat','json'); d.getElementById('exportBtn').click();
   const text = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror=reject; r.readAsText(blob); });
   const data = JSON.parse(text).markers[0].annotationData;
-  assert.equal(data.base, png); assert.equal(data.layers.length,1); assert.equal(data.layers[0].text,'New label'); assert.equal(data.layers[0].color,'#3598ff');
+  let packageBlob; w.URL.createObjectURL = b => { packageBlob = b; return 'blob:download'; }; change(w,'exportFormat','package'); d.getElementById('exportBtn').click();
+  const pkg = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload=()=>resolve(r.result); r.onerror=reject; r.readAsArrayBuffer(packageBlob); });
+  const parsed = require('../premiere/common/review-core.js').parse(new Uint8Array(pkg),require('../vendor/fflate.js')); assert.match(parsed.manifest.markers[0].comment, /1\. Fix color/);
+  assert.equal(data.base, png); assert.equal(data.layers.length,1); assert.equal(data.layers[0].text,'New label'); assert.equal(data.layers[0].note,'Fix color'); assert.equal(data.layers[0].color,'#3598ff');
   assert.equal(data.layers[0].points[0].x,120); assert.ok(Math.abs(data.layers[0].points[0].y - 230) < 1e-8);
   w.Image = class { constructor() { this.width=1280; this.height=720; } set src(value) { setTimeout(() => this.onload(), 0); } };
   d.querySelector('.marker .m-actions button').click(); await settle();
-  assert.match(d.getElementById('layerList').textContent, /New label/);
-  d.querySelector('#layerList button').click(); d.getElementById('layerDelete').click();
+  assert.match(d.getElementById('layerList').textContent, /Fix color/);
+  d.querySelector('#layerList button').click(); assert.equal(d.getElementById('annotationTool').value, 'move'); d.getElementById('layerDelete').click();
   d.getElementById('saveMarker').click();
+  w.URL.createObjectURL = b => { blob = b; return 'blob:download'; };
   change(w,'exportFormat','json'); d.getElementById('exportBtn').click();
   const updated = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror=reject; r.readAsText(blob); });
   assert.equal(JSON.parse(updated).markers[0].annotationData.layers.length, 0);

@@ -9,20 +9,26 @@
       else resolve(result);
     });
   });
-  function cache(mode, value) {
+  function cache(mode, value, binding) {
+    const key = binding ? JSON.stringify([binding.project, binding.sequence]) : "last";
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('MarkerNoteReviewCache', 1);
       request.onupgradeneeded = () => request.result.createObjectStore('state');
       request.onerror = () => reject(request.error || Error('Cache unavailable'));
       request.onsuccess = () => {
         const db = request.result, tx = db.transaction('state', mode === 'save' ? 'readwrite' : 'readonly');
-        const operation = mode === 'save' ? tx.objectStore('state').put(value, 'last') : tx.objectStore('state').get('last');
+        const operation = mode === 'save' ? tx.objectStore('state').put(value, key) : tx.objectStore('state').get(key);
         tx.oncomplete = () => { db.close(); resolve(operation.result); }; tx.onerror = () => { db.close(); reject(tx.error || Error('Cache unavailable')); };
       };
     });
   }
   window.MNHost = {
-    saveCache: value => cache('save', value), loadCache: () => cache('load'),
+    saveCache: value => cache('save', value, value.state && (value.state.binding || value.state.cacheBinding)),
+    loadCache: async binding => {
+      const saved = await cache('load', null, binding); if (saved || !binding) return saved;
+      const legacy = await cache('load', null, null);
+      return legacy && legacy.state && legacy.state.binding && legacy.state.binding.project === binding.project && legacy.state.binding.sequence === binding.sequence ? legacy : null;
+    },
     open: () => new Promise(resolve => {
       const input = document.getElementById('file'); input.value = '';
       input.onchange = () => { const file = input.files[0]; if (!file) return resolve(null); const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsArrayBuffer(file); };
@@ -46,6 +52,6 @@
       }
       return 'Imported ' + added + ', already linked ' + skipped + ', skipped existing time collisions ' + collisions + '.';
     },
-    jump: async marker => { await bridge('MN_jump', [marker.id]); }
+    jump: async (marker, binding) => { await bridge('MN_jump', [marker.id, binding.project, binding.sequence]); }
   };
 })();
