@@ -313,7 +313,7 @@ test('Premiere CSV and converter preserve range end times and legacy points', as
   video.currentTime = 10; click('rangeStartBtn'); video.currentTime = 15; click('rangeEndBtn');
   d.getElementById('mTitle').value = 'Range'; click('saveMarker');
   video.currentTime = 20; click('addBtn'); d.getElementById('mTitle').value = 'Point'; click('saveMarker');
-  click('exportBtn');
+  change(w, 'exportFormat', 'premiere'); click('exportBtn');
   const csv = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob, 'utf-16le'); });
   assert.match(csv, /Range\t\t00:00:10:00\t00:00:15:00\t00:00:05:00\tComment/);
   assert.match(csv, /Point\t\t00:00:20:00\t00:00:20:00\t00:00:00:00\tComment/);
@@ -375,7 +375,8 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   d.getElementById('mTitle').value = 'Range'; d.getElementById('mNote').value = 'Range note'; click('saveMarker');
   assert.match(d.querySelector('.m-name').textContent, /✎ Visual/);
   let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
-  change(w, 'exportFormat', 'package'); click('exportBtn');
+  assert.equal(d.getElementById('exportFormat').value, 'package');
+  click('exportBtn');
   const buffer = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsArrayBuffer(blob); });
   const core = require('../premiere/common/review-core.js');
   const zip = require('../vendor/fflate.js');
@@ -413,7 +414,17 @@ test('annotation layers can be created, recolored, moved, deleted and saved as e
   d.querySelector('[data-tool=text]').click(); assert.equal(d.getElementById('annotationTool').value, 'text');
   point('pointerdown', 100, 200); point('pointerup',100,200);
   assert.match(d.getElementById('layerList').textContent, /1\. text/);
-  d.getElementById('layerColor').value = '#3598ff'; d.getElementById('layerColor').dispatchEvent(new w.Event('input')); d.getElementById('layerLabel').value = 'New label'; d.getElementById('layerLabel').dispatchEvent(new w.Event('input')); d.getElementById('layerText').value = 'Fix color'; d.getElementById('layerText').dispatchEvent(new w.Event('input'));
+  const popover=d.getElementById('layerColorPopover'), colorButton=d.getElementById('layerColorButton');
+  assert.equal(popover.querySelectorAll('.layer-color-cell').length,132);
+  colorButton.click(); assert.equal(popover.classList.contains('hidden'),false); assert.equal(colorButton.getAttribute('aria-expanded'),'true');
+  const red=popover.querySelector('[data-color="#ff3535"]'); assert.equal(red.getAttribute('aria-pressed'),'true');
+  red.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true})); assert.equal(d.activeElement.dataset.color,'#ff9500');
+  d.activeElement.click(); assert.equal(d.getElementById('layerColor').value,'#ff9500'); assert.equal(popover.classList.contains('hidden'),true);
+  colorButton.click(); d.getElementById('layerColorHex').value='invalid'; d.getElementById('layerColorApply').click(); assert.equal(popover.classList.contains('hidden'),false);
+  d.getElementById('layerColorHex').value='#3598ff'; d.getElementById('layerColorHex').dispatchEvent(new w.Event('input')); d.getElementById('layerColorHex').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  assert.equal(d.getElementById('layerColor').value,'#3598ff'); assert.equal(popover.classList.contains('hidden'),true);
+  colorButton.click(); d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); assert.equal(popover.classList.contains('hidden'),true); assert.equal(d.getElementById('modalBackdrop').classList.contains('hidden'),false);
+  d.getElementById('layerLabel').value = 'New label'; d.getElementById('layerLabel').dispatchEvent(new w.Event('input')); d.getElementById('layerText').value = 'Fix color'; d.getElementById('layerText').dispatchEvent(new w.Event('input'));
   change(w,'annotationTool','move'); point('pointerdown',100,200); point('pointermove',120,230); point('pointerup',120,230);
   change(w,'annotationTool','ellipse'); point('pointerdown',200,200); point('pointerup',300,300);
   assert.ok(painted.includes('1')); assert.ok(painted.includes('2'));
@@ -431,7 +442,7 @@ test('annotation layers can be created, recolored, moved, deleted and saved as e
   w.Image = class { constructor() { this.width=1280; this.height=720; } set src(value) { setTimeout(() => this.onload(), 0); } };
   d.querySelector('.marker .m-actions button').click(); await settle();
   assert.match(d.getElementById('layerList').textContent, /Fix color/);
-  d.querySelector('#layerList button').click(); assert.equal(d.getElementById('annotationTool').value, 'move'); d.getElementById('layerDelete').click();
+  d.querySelector('#layerList button').click(); assert.equal(d.getElementById('annotationTool').value, 'move'); assert.equal(d.getElementById('layerColor').value,'#3598ff'); assert.equal(d.querySelector('.layer-color-preview').style.backgroundColor,'rgb(53, 152, 255)'); d.getElementById('layerDelete').click();
   d.getElementById('saveMarker').click();
   w.URL.createObjectURL = b => { blob = b; return 'blob:download'; };
   change(w,'exportFormat','json'); d.getElementById('exportBtn').click();

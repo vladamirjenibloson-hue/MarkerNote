@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   prepare-draft:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[verify-mac-release]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -64,6 +65,10 @@ jobs:
         run: npm run dist -- ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify and copy macOS DMGs and ZIPs
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash scripts/verify-mac-packages.sh "$(node -p "require('./package.json').version")" dist
       - name: Stage release builds without Actions artifact storage
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
         shell: bash

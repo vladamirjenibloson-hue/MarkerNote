@@ -1,0 +1,34 @@
+name: Verify macOS release packages
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Draft release version to verify (without the leading v)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-mac-release]')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download draft release packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION:-$(node -p "require('./package.json').version")}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
+          mkdir -p mac-release
+          gh release download "v$VERSION" --pattern "MarkerNote-${VERSION}*.dmg" --pattern "MarkerNote-${VERSION}*-mac.zip" --dir mac-release
+      - name: Verify DMGs and copy apps; extract ZIPs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: bash scripts/verify-mac-packages.sh "${INPUT_VERSION:-$(node -p "require('./package.json').version")}" mac-release
