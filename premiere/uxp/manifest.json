@@ -4,60 +4,7 @@
   "version": "0.1.0",
   "main": "index.html",
   "manifestVersion": 5,
-  "host": {
-    "app": "premierepro",
-    "minVersion": "25.6.0"
-  },
-  "entrypoints": [
-    {
-      "type": "panel",
-      "id": "markernoteReview",
-      "label": {
-        "default": "MarkerNote Review"
-      },
-      "minimumSize": {
-        "width": 260,
-        "height": 300
-      },
-      "preferredDockedSize": {
-        "width": 380,
-        "height": 600
-      },
-      "icon": {
-        "width": 23,
-        "height": 23,
-        "path": "icons/panel.png",
-        "scale": [
-          1,
-          2
-        ],
-        "theme": [
-          "all"
-        ],
-        "species": [
-          "toolbar"
-        ]
-      }
-    }
-  ],
-  "requiredPermissions": {
-    "localFileSystem": "request"
-  },
-  "icons": [
-    {
-      "width": 24,
-      "height": 24,
-      "path": "icons/plugin.png",
-      "scale": [
-        1,
-        2
-      ],
-      "theme": [
-        "all"
-      ],
-      "species": [
-        "pluginList"
-      ]
-    }
-  ]
+  "host": { "app": "premierepro", "minVersion": "25.6.0" },
+  "entrypoints": [{ "type": "panel", "id": "markernoteReview", "label": { "default": "MarkerNote Review" }, "minimumSize": { "width": 260, "height": 300 }, "preferredDockedSize": { "width": 380, "height": 600 } }],
+  "requiredPermissions": { "localFileSystem": "request" }
 }

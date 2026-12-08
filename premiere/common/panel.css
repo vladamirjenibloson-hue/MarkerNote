@@ -8,7 +8,8 @@ button:disabled { opacity: .42; cursor: default; }
 .app-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .app-header { position: relative; z-index: 5; flex-shrink: 0; min-height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #282a2d; border-bottom: 1px solid #393b3f; }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.brand-mark { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; }
+.brand-mark { position: relative; width: 30px; height: 30px; border: 1px solid #5277ab; border-radius: 7px; background: #344c6a; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #dceaff; letter-spacing: -1px; }
+.brand-mark span { color: #92bdff; font-size: 15px; margin: 1px 0 0 1px; }
 .brand-name { font-size: 13px; font-weight: 650; letter-spacing: .1px; }
 .brand-subtitle { margin-top: 3px; font-size: 9px; letter-spacing: 1.1px; font-weight: 650; color: #989da5; }
 .menu-wrap { position: relative; }

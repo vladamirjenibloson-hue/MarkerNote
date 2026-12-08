@@ -313,7 +313,7 @@ test('Premiere CSV and converter preserve range end times and legacy points', as
   video.currentTime = 10; click('rangeStartBtn'); video.currentTime = 15; click('rangeEndBtn');
   d.getElementById('mTitle').value = 'Range'; click('saveMarker');
   video.currentTime = 20; click('addBtn'); d.getElementById('mTitle').value = 'Point'; click('saveMarker');
-  click('exportBtn');
+  change(w, 'exportFormat', 'premiere'); click('exportBtn');
   const csv = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob, 'utf-16le'); });
   assert.match(csv, /Range\t\t00:00:10:00\t00:00:15:00\t00:00:05:00\tComment/);
   assert.match(csv, /Point\t\t00:00:20:00\t00:00:20:00\t00:00:00:00\tComment/);
@@ -375,7 +375,8 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   d.getElementById('mTitle').value = 'Range'; d.getElementById('mNote').value = 'Range note'; click('saveMarker');
   assert.match(d.querySelector('.m-name').textContent, /✎ Visual/);
   let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
-  change(w, 'exportFormat', 'package'); click('exportBtn');
+  assert.equal(d.getElementById('exportFormat').value, 'package');
+  click('exportBtn');
   const buffer = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsArrayBuffer(blob); });
   const core = require('../premiere/common/review-core.js');
   const zip = require('../vendor/fflate.js');
@@ -451,7 +452,11 @@ test('marker and annotation dialogs can be resized independently and tools use c
   d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'');
   assert.equal(d.getElementById('annotationTool').hidden,true); assert.equal(d.getElementById('annotationText'),null);
   d.querySelector('[data-tool=box]').click(); assert.equal(d.getElementById('annotationTool').value,'box'); assert.equal(d.querySelector('[data-tool=box]').getAttribute('aria-pressed'),'true');
-  d.querySelector('[data-color="#30c466"]').click(); assert.equal(d.getElementById('annotationColor').value,'#30c466');
+  const palette=d.querySelector('.annotation-palette'); assert.equal(palette.closest('details'),null); assert.equal(palette.querySelectorAll('.annotation-swatch').length,7);
+  assert.equal(d.querySelector('[data-color="#ff3535"]').getAttribute('aria-pressed'),'true');
+  d.querySelector('[data-color="#30c466"]').click(); assert.equal(d.getElementById('annotationColor').value,'#30c466'); assert.equal(d.querySelector('[data-color="#30c466"]').getAttribute('aria-pressed'),'true');
+  d.getElementById('annotationColor').value='#123456'; d.getElementById('annotationColor').dispatchEvent(new w.Event('input')); assert.equal(palette.querySelectorAll('[aria-pressed=true]').length,0);
+  d.getElementById('annotationColor').value='#3598ff'; d.getElementById('annotationColor').dispatchEvent(new w.Event('input')); assert.equal(d.querySelector('[data-color="#3598ff"]').getAttribute('aria-pressed'),'true');
   d.getElementById('modalLarger').click(); d.getElementById('cancelMarker').click(); d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'620px');
   d.getElementById('cancelMarker').click(); w.close();
 });
@@ -496,12 +501,4 @@ test('user-authored marker and annotation text uses automatic direction and surv
   let blob;w.URL.createObjectURL=b=>{blob=b;return 'blob:export'};w.HTMLAnchorElement.prototype.click=function(){};change(w,'exportFormat','json');d.getElementById('exportBtn').click();
   const raw=await new Promise((resolve,reject)=>{const r=new w.FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(blob)}); const item=JSON.parse(raw).markers[0];
   assert.equal(item.title,'عنوان'); assert.equal(item.note,'ملاحظة مع English 123'); assert.equal(item.annotationData.layers[0].text,'مرحبا بالعالم'); w.close();
-});
-
-
-test('desktop build and browser page include the supplied app icon', () => {
-  const config=JSON.parse(fs.readFileSync('package.json','utf8'));
-  assert.equal(config.build.icon,'assets/app-icon.png'); assert.ok(config.build.files.includes('assets/**/*'));
-  const icon=fs.readFileSync(config.build.icon); assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a'); assert.equal(icon.readUInt32BE(16),1024); assert.equal(icon.readUInt32BE(20),1024);
-  const {document}=new JSDOM(html).window; assert.equal(document.querySelector('link[rel=icon]').getAttribute('href'),config.build.icon); assert.equal(document.querySelector('.brand img').getAttribute('src'),config.build.icon);
 });

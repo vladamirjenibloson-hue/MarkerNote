@@ -133,7 +133,7 @@ test('Premiere release ZIP contains both self-contained panels and setup guide',
       offset += 46 + nameLength + extraLength + commentLength;
     }
     assert.equal(mode & 0o777, 0o755, 'macOS installer should remain executable when extracted');
-    for (const name of ['README.md', 'Install-CEP-mac.command', 'Install-CEP-Windows.bat', 'cep/CSXS/manifest.xml', 'cep/jsx/host.jsx', 'cep/fflate.js', 'cep/fflate-LICENSE.txt', 'uxp/manifest.json', 'uxp/host.js', 'uxp/fflate.js', 'uxp/fflate-LICENSE.txt', 'common/review-core.js', 'cep/icons/review.png', 'cep/icons/panel.png', 'cep/icons/panel@2X.png', 'uxp/icons/review.png', 'uxp/icons/plugin.png', 'uxp/icons/plugin@2x.png', 'uxp/icons/panel.png', 'uxp/icons/panel@2x.png']) {
+    for (const name of ['README.md', 'Install-CEP-mac.command', 'Install-CEP-Windows.bat', 'cep/CSXS/manifest.xml', 'cep/jsx/host.jsx', 'cep/fflate.js', 'cep/fflate-LICENSE.txt', 'uxp/manifest.json', 'uxp/host.js', 'uxp/fflate.js', 'uxp/fflate-LICENSE.txt', 'common/review-core.js']) {
       assert.ok(files['MarkerNote-Premiere/' + name], `missing ${name}`);
       assert.deepEqual(Buffer.from(files['MarkerNote-Premiere/' + name]), fs.readFileSync('premiere/' + name));
     }
@@ -338,21 +338,4 @@ test('macOS CEP installer confirms, installs, backs up, and reports settings fai
     assert.equal(fs.readFileSync(path.join(root,backups[0],'MarkerNoteReview/old-file'),'utf8'),'preserve me');assert.equal(fs.existsSync(path.join(dest,'old-file')),false);
     result=run('YES\n',{FAIL_12:'yes'});assert.equal(result.status,1);assert.match(result.stdout,/CSXS 12 failed/);assert.ok(fs.existsSync(path.join(dest,'CSXS/manifest.xml')));
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
-});
-
-
-test('extension icon manifests reference packaged images with the declared pixel sizes', () => {
-  function pngSize(file) { const b=fs.readFileSync(file); assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a'); return [b.readUInt32BE(16),b.readUInt32BE(20)]; }
-  const manifest=JSON.parse(fs.readFileSync('premiere/uxp/manifest.json','utf8'));
-  for (const icon of [...manifest.icons,manifest.entrypoints[0].icon]) for (const scale of icon.scale) {
-    const file=scale===1?icon.path:icon.path.replace(/\.png$/,`@${scale}x.png`);
-    assert.deepEqual(pngSize('premiere/uxp/'+file),[icon.width*scale,icon.height*scale]);
-  }
-  const xml=fs.readFileSync('premiere/cep/CSXS/manifest.xml','utf8');
-  for (const [,type,relative] of xml.matchAll(/<Icon Type="(Normal|RollOver|DarkNormal|DarkRollOver)">\.\/(.*?)<\/Icon>/g)) {
-    assert.ok(type);assert.deepEqual(pngSize('premiere/cep/'+relative),[23,23]);
-    assert.deepEqual(pngSize('premiere/cep/'+relative.replace('.png','@2X.png')),[46,46]);
-  }
-  assert.equal((xml.match(/<Icon Type=/g)||[]).length,4);
-  for (const panel of ['cep','uxp']) assert.deepEqual(fs.readFileSync(`premiere/${panel}/icons/review.png`),fs.readFileSync('premiere/common/icons/review.png'));
 });
