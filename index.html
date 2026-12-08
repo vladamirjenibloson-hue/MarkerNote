@@ -430,18 +430,32 @@
   .modal {
     width: min(520px, 100%);
     max-height: calc(100vh - 36px);
-    overflow-y: auto;
+    overflow: auto;
     background: var(--panel);
     border: 1px solid #394359;
     border-radius: 14px;
     padding: 18px;
     box-shadow: 0 22px 70px rgba(0,0,0,.55);
   }
+  #markerModal { resize: both; min-width: min(320px, calc(100vw - 36px)); min-height: min(240px, calc(100vh - 36px)); max-width: calc(100vw - 36px); container: markerDialog / inline-size; }
+  .marker-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .modal-resize-controls { display: flex; gap: 5px; }
+  .modal-resize-controls button { padding: 3px 8px; }
   .annotation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
   .annotation-tools label, .annotation-toolbar-title { color: var(--muted); font-size: 12px; }
   .annotation-toolbar-title { font-weight: 650; color: var(--text); margin-right: auto; }
   .annotation-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
-  #annotationColor { width: 34px; height: 30px; padding: 2px; cursor: pointer; }
+  #annotationColor { width: 30px; height: 28px; padding: 2px; cursor: pointer; }
+  .annotation-tool { width: 34px; height: 32px; padding: 5px; display: inline-flex; align-items: center; justify-content: center; }
+  .annotation-tool svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .annotation-tool[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .annotation-color-menu { position: relative; border: 0; padding: 0; }
+  .annotation-color-menu summary { cursor: pointer; list-style: none; width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; }
+  .annotation-color-menu summary::-webkit-details-marker { display: none; }
+  .current-color { width: 17px; height: 17px; border-radius: 50%; border: 1px solid #888; background: #ff3535; }
+  .annotation-color-popover { position: absolute; z-index: 10; top: 36px; left: 0; width: 170px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 8px 24px #0008; }
+  .annotation-color-popover label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .resize-hint { font-size: 11px; }
   .annotation-stage { display: flex; align-items: center; justify-content: center; background: #11141b; border: 1px solid var(--line); border-top: 0; padding: 12px; min-height: 160px; }
   #annotationCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 61vh; background: #161616; touch-action: none; cursor: crosshair; }
   .annotation-hint { margin: 8px 0 0; }
@@ -463,6 +477,10 @@
   #markerModal.annotation-mode .marker-fields { padding: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
   #markerModal.annotation-mode .marker-fields .row { flex-direction: column; gap: 0; }
   #markerModal.annotation-mode #mNote { min-height: 120px; }
+  @container markerDialog (max-width: 800px) {
+    #markerModal.annotation-mode .marker-modal-content { grid-template-columns: 1fr; }
+    #markerModal.annotation-mode .marker-fields .row { flex-direction: row; gap: 10px; }
+  }
   @media (max-width: 820px) {
     #markerModal.annotation-mode .marker-modal-content { grid-template-columns: 1fr; }
     #annotationCanvas { max-height: 50vh; }
@@ -670,26 +688,35 @@
     <div id="modalBackdrop" class="modal-backdrop hidden">
   <div class="modal" id="markerModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="marker-modal-heading">
-      <div><h3 id="modalTitle">Add marker</h3><div class="sub mono" id="modalTc">00:00:00:00</div></div>
+      <div><h3 id="modalTitle">Add marker</h3><div class="sub mono" id="modalTc">00:00:00:00</div></div><div class="modal-resize-controls"><button id="modalSmaller" type="button" aria-label="Make dialog smaller" title="Make dialog smaller">−</button><button id="modalLarger" type="button" aria-label="Make dialog larger" title="Make dialog larger">+</button></div>
     </div>
     <div class="marker-modal-content">
       <div id="annotationSection" class="hidden">
         <div class="annotation-toolbar">
           <div class="annotation-toolbar-title">Frame annotation</div>
           <div class="annotation-tools">
-            <label for="annotationTool">Drawing tool</label>
-            <select id="annotationTool"><option value="arrow">Arrow</option><option value="line">Line</option><option value="box">Box</option><option value="ellipse">Ellipse</option><option value="pen">Pen</option><option value="highlight">Highlighter</option><option value="text">Text</option><option value="number">Number</option><option value="move">Move selected layer</option></select>
-            <div class="annotation-palette" aria-label="Standard colors">
-              <button type="button" class="annotation-swatch" data-color="#ff3535" style="background:#ff3535" aria-label="Red"></button>
-              <button type="button" class="annotation-swatch" data-color="#ffb800" style="background:#ffb800" aria-label="Orange"></button>
-              <button type="button" class="annotation-swatch" data-color="#ffe600" style="background:#ffe600" aria-label="Yellow"></button>
-              <button type="button" class="annotation-swatch" data-color="#30c466" style="background:#30c466" aria-label="Green"></button>
-              <button type="button" class="annotation-swatch" data-color="#3598ff" style="background:#3598ff" aria-label="Blue"></button>
-              <button type="button" class="annotation-swatch" data-color="#ffffff" style="background:#fff" aria-label="White"></button>
-              <button type="button" class="annotation-swatch" data-color="#000000" style="background:#000" aria-label="Black"></button>
-            </div><label for="annotationColor">Custom color</label><input id="annotationColor" type="color" value="#ff3535">
-            <label for="annotationText">Text / number</label><input id="annotationText" type="text" maxlength="160" placeholder="Label">
-            <button id="annotationUndo" type="button">Undo drawing</button>
+            <select id="annotationTool" hidden aria-hidden="true"><option value="arrow">Arrow</option><option value="line">Line</option><option value="box">Box</option><option value="ellipse">Ellipse</option><option value="pen">Pen</option><option value="highlight">Highlighter</option><option value="text">Text</option><option value="number">Number</option><option value="move">Move selected layer</option></select>
+            <button type="button" class="annotation-tool" data-tool="move" aria-label="Move selected layer" title="Move selected layer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="arrow" aria-label="Arrow" title="Arrow" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20L20 3M11 3h9v9"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="line" aria-label="Line" title="Line" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="box" aria-label="Box" title="Box" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="ellipse" aria-label="Ellipse" title="Ellipse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="pen" aria-label="Pen" title="Pen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L17 4l3 3L8 19zM14 7l3 3"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="highlight" aria-label="Highlighter" title="Highlighter" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l2-5L16 4l4 4L10 18zM3 21h12"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="text" aria-label="Text" title="Text" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="number" aria-label="Number" title="Number" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l2-2v10M10 17h5"/></svg></button>
+            <details class="annotation-color-menu"><summary title="Drawing colors" aria-label="Drawing colors"><span id="currentAnnotationColor" class="current-color"></span></summary>
+              <div class="annotation-color-popover"><div class="annotation-palette" aria-label="Standard colors">
+              <button type="button" class="annotation-swatch" data-color="#ff3535" style="background:#ff3535" aria-label="Red" title="Red"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffb800" style="background:#ffb800" aria-label="Orange" title="Orange"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffe600" style="background:#ffe600" aria-label="Yellow" title="Yellow"></button>
+              <button type="button" class="annotation-swatch" data-color="#30c466" style="background:#30c466" aria-label="Green" title="Green"></button>
+              <button type="button" class="annotation-swatch" data-color="#3598ff" style="background:#3598ff" aria-label="Blue" title="Blue"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffffff" style="background:#fff" aria-label="White" title="White"></button>
+              <button type="button" class="annotation-swatch" data-color="#000000" style="background:#000" aria-label="Black" title="Black"></button>
+              </div><label for="annotationColor">Custom color <input id="annotationColor" type="color" value="#ff3535"></label></div>
+            </details>
+            <button id="annotationUndo" class="annotation-tool" type="button" aria-label="Undo drawing" title="Undo drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 5 5"/></svg></button>
           </div>
         </div>
         <div class="annotation-stage"><canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas></div>
@@ -727,7 +754,7 @@
       </div>
     </div>
     <div class="modal-actions">
-      <span class="hint">Enter saves · Shift+Enter new line · Esc cancels</span>
+      <span class="hint">Enter saves · Shift+Enter new line · Esc cancels</span><span class="hint resize-hint">Drag the corner to resize</span>
       <div class="spacer"></div>
       <button id="cancelMarker">Cancel</button>
       <button id="saveMarker" class="primary">Save marker</button>
@@ -1013,6 +1040,7 @@
   let annotationBase = null;
   let annotationStrokes = [];
   let annotationDrawing = null;
+  const markerDialogSizes = { normal: null, annotation: null };
   let annotationSelected = -1, annotationMove = null, annotationLegacy = false;
   let wasPlaying = false;
   let toastTimer = null;
@@ -1036,15 +1064,7 @@
     const note = (m.note || "").trim();
     const layerNotes = m.annotationData && Array.isArray(m.annotationData.layers) ? m.annotationData.layers.map((layer, i) => layer && typeof layer.note === "string" && layer.note.trim() ? (i + 1) + ". " + layer.note.trim() : "").filter(Boolean).join("\n") : "";
     const appendLayers = description => [description, layerNotes].filter(Boolean).join("\n\n");
-    if (title) return { name: title, description: appendLayers(note) };
-    if (!note) return { name: "Marker " + (index + 1), description: layerNotes };
-    const lines = note.split("\n");
-    const first = lines[0].trim();
-    const rest = lines.slice(1).join("\n").trim();
-    return {
-      name: first.length > 70 ? first.slice(0, 69) + "…" : first,
-      description: appendLayers(first.length > 70 ? note : rest)
-    };
+    return { name: title || "Marker " + (index + 1), description: appendLayers(note) };
   }
 
   function markerName(m, index) {
@@ -1949,7 +1969,7 @@
     annotationStrokes.forEach((layer, i) => {
       const row = document.createElement("div"), button = document.createElement("button"); row.className = "layer-row"; button.type = "button";
       button.textContent = (i + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
-      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.note || ""; $("#layerLabel").value = layer.text || ""; const hasLabel = layer.tool === "text" || layer.tool === "number"; $("#layerLabel").classList.toggle("hidden", !hasLabel); $("#layerLabelTitle").classList.toggle("hidden", !hasLabel); $("#annotationTool").value = "move"; renderAnnotationLayers(); });
+      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.note || ""; $("#layerLabel").value = layer.text || ""; const hasLabel = layer.tool === "text" || layer.tool === "number"; $("#layerLabel").classList.toggle("hidden", !hasLabel); $("#layerLabelTitle").classList.toggle("hidden", !hasLabel); setAnnotationTool("move"); renderAnnotationLayers(); });
       row.appendChild(button); list.appendChild(row);
     });
   }
@@ -2002,7 +2022,9 @@
     const annotated = !!snapshot || !!(marker && marker.annotation);
     annotationSection.classList.toggle("hidden", !annotated);
     $("#annotationLayers").classList.toggle("hidden", !annotated);
-    $("#markerModal").classList.toggle("annotation-mode", annotated);
+    const markerModal = $("#markerModal"), size = markerDialogSizes[annotated ? "annotation" : "normal"];
+    markerModal.classList.toggle("annotation-mode", annotated);
+    markerModal.style.width = size ? size.width : ""; markerModal.style.height = size ? size.height : "";
     if (annotated) $("#modalTitle").textContent = t(marker ? "Edit annotated marker" : "Add annotated marker");
     $("#mStart").disabled = !!snapshot || !!(marker && marker.annotation);
     $("#mEnd").disabled = !!snapshot || !!(marker && marker.annotation);
@@ -2024,6 +2046,8 @@
   }
 
   function closeMarkerDialog(cancelled) {
+    const modal = $("#markerModal");
+    markerDialogSizes[modal.classList.contains("annotation-mode") ? "annotation" : "normal"] = modal.style.width || modal.style.height ? { width: modal.style.width, height: modal.style.height } : null;
     modalBackdrop.classList.add("hidden");
     const shouldResume = dialogMode === "new" && wasPlaying && state.resume;
     if (cancelled && shouldResume) video.play().catch(() => {});
@@ -2843,9 +2867,8 @@
     const point = annotationPoint(e), tool = $("#annotationTool").value;
     if (tool === "move") { if (annotationSelected < 0) return; annotationMove = point; }
     else {
-      const text = $("#annotationText").value.trim();
-      if (tool === "text" && !text) { toast("Enter a text label first"); return; }
-      annotationDrawing = { tool, color: $("#annotationColor").value, text: tool === "number" ? (text || String(annotationStrokes.filter(s => s.tool === "number").length + 1)) : text, points: [point] };
+      const text = tool === "text" ? t("Text") : tool === "number" ? String(annotationStrokes.filter(s => s.tool === "number").length + 1) : "";
+      annotationDrawing = { tool, color: $("#annotationColor").value, text, points: [point] };
     }
     e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId); paintAnnotation();
   });
@@ -2853,10 +2876,25 @@
     if (annotationMove && annotationStrokes[annotationSelected]) { const p = annotationPoint(e), dx = p.x - annotationMove.x, dy = p.y - annotationMove.y; annotationStrokes[annotationSelected].points.forEach(q => { q.x += dx; q.y += dy; }); annotationMove = p; paintAnnotation(); }
     else if (annotationDrawing) { annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); }
   });
-  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = ""; $("#layerLabel").value = annotationDrawing.text || ""; $("#layerLabel").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); $("#layerLabelTitle").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); });
+  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = ""; $("#layerLabel").value = annotationDrawing.text || ""; $("#layerLabel").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); $("#layerLabelTitle").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); const textLayer = annotationDrawing.tool === "text" || annotationDrawing.tool === "number"; annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); if (textLayer) $("#layerLabel").focus(); });
   annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; annotationMove = null; paintAnnotation(); });
   $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
-  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; }));
+  function setAnnotationTool(tool) {
+    $("#annotationTool").value = tool;
+    document.querySelectorAll(".annotation-tool[data-tool]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tool === tool)));
+  }
+  document.querySelectorAll(".annotation-tool[data-tool]").forEach(button => button.addEventListener("click", () => setAnnotationTool(button.dataset.tool)));
+  $("#annotationTool").addEventListener("change", () => setAnnotationTool($("#annotationTool").value));
+  function updateDrawingColor() { $("#currentAnnotationColor").style.backgroundColor = $("#annotationColor").value; }
+  $("#annotationColor").addEventListener("input", updateDrawingColor);
+  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; updateDrawingColor(); button.closest("details").open = false; }));
+  function resizeMarkerModal(delta) {
+    const modal = $("#markerModal"), rect = modal.getBoundingClientRect();
+    modal.style.width = Math.max(320, Math.min(window.innerWidth - 36, rect.width + delta)) + "px";
+    modal.style.height = Math.max(240, Math.min(window.innerHeight - 36, rect.height + delta)) + "px";
+  }
+  $("#modalSmaller").addEventListener("click", () => resizeMarkerModal(-100));
+  $("#modalLarger").addEventListener("click", () => resizeMarkerModal(100));
   $("#layerColor").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; paintAnnotation(); });
   $("#layerLabel").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.text = $("#layerLabel").value; paintAnnotation(); });
   $("#layerText").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.note = $("#layerText").value; const button = $("#layerList").children[annotationSelected]?.querySelector("button"); if (button) button.textContent = (annotationSelected + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); });

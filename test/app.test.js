@@ -365,14 +365,14 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), false);
   assert.equal(d.getElementById('markerModal').classList.contains('annotation-mode'), true);
   assert.equal(d.getElementById('mEnd').disabled, true);
-  d.getElementById('mTitle').value = 'Visual'; click('saveMarker');
+  d.getElementById('mTitle').value = 'Visual'; d.getElementById('mNote').value = 'Visual note'; click('saveMarker');
   video.currentTime = 20; key('m');
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);
   assert.equal(d.getElementById('markerModal').classList.contains('annotation-mode'), false);
-  d.getElementById('mTitle').value = 'Plain'; click('saveMarker');
+  d.getElementById('mNote').value = 'First note line\nSecond note line'; click('saveMarker');
   video.currentTime = 25; key('b'); video.currentTime = 30; key('n');
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);
-  d.getElementById('mTitle').value = 'Range'; click('saveMarker');
+  d.getElementById('mTitle').value = 'Range'; d.getElementById('mNote').value = 'Range note'; click('saveMarker');
   assert.match(d.querySelector('.m-name').textContent, /✎ Visual/);
   let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
   change(w, 'exportFormat', 'package'); click('exportBtn');
@@ -384,6 +384,11 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   assert.equal(review.manifest.markers[0].image, 'images/marker-1.png');
   assert.equal(review.manifest.markers[1].image, null);
   assert.equal(review.manifest.markers[2].image, null);
+  assert.equal(review.manifest.markers[0].comment, 'Visual note');
+  assert.equal(review.manifest.markers[1].name, 'Marker 2');
+  assert.equal(review.manifest.markers[1].comment, 'First note line\nSecond note line');
+  assert.equal(review.manifest.markers[2].comment, 'Range note');
+  const tsv = zip.strFromU8(review.files['markers.tsv']); assert.match(tsv, /Marker 2\tFirst note line Second note line/);
   assert.equal(review.manifest.markers[2].endFrame - review.manifest.markers[2].startFrame, 125);
   assert.deepEqual(Object.keys(review.files).sort(), ['images/marker-1.png', 'manifest.json', 'markers.tsv']);
   change(w, 'exportFormat', 'json'); click('exportBtn');
@@ -405,7 +410,7 @@ test('annotation layers can be created, recolored, moved, deleted and saved as e
   d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key:'a', bubbles:true}));
   const canvas = d.getElementById('annotationCanvas');
   const point = (name,x,y) => canvas.dispatchEvent(new w.MouseEvent(name, {clientX:x,clientY:y,button:0,bubbles:true}));
-  change(w,'annotationTool','text'); d.getElementById('annotationText').value = 'Fix this';
+  d.querySelector('[data-tool=text]').click(); assert.equal(d.getElementById('annotationTool').value, 'text');
   point('pointerdown', 100, 200); point('pointerup',100,200);
   assert.match(d.getElementById('layerList').textContent, /1\. text/);
   d.getElementById('layerColor').value = '#3598ff'; d.getElementById('layerColor').dispatchEvent(new w.Event('input')); d.getElementById('layerLabel').value = 'New label'; d.getElementById('layerLabel').dispatchEvent(new w.Event('input')); d.getElementById('layerText').value = 'Fix color'; d.getElementById('layerText').dispatchEvent(new w.Event('input'));
@@ -433,4 +438,20 @@ test('annotation layers can be created, recolored, moved, deleted and saved as e
   const updated = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror=reject; r.readAsText(blob); });
   assert.equal(JSON.parse(updated).markers[0].annotationData.layers.length, 0);
   w.close();
+});
+
+test('marker and annotation dialogs can be resized independently and tools use compact icon controls', async () => {
+  const w=setup(); await settle(); const d=w.document, video=d.getElementById('video'); video.src='blob:video';
+  Object.defineProperties(video,{readyState:{value:4},duration:{value:60},videoWidth:{value:1920},videoHeight:{value:1080}});
+  w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},clearRect(){}}); w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,iVBORw0KGgo=';
+  const modal=d.getElementById('markerModal'); modal.getBoundingClientRect=()=>({width:520,height:400});
+  d.getElementById('addBtn').click(); d.getElementById('modalLarger').click();
+  assert.equal(modal.style.width,'620px'); assert.equal(modal.style.height,'500px'); d.getElementById('cancelMarker').click();
+  d.getElementById('addBtn').click(); assert.equal(modal.style.width,'620px'); d.getElementById('cancelMarker').click();
+  d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'');
+  assert.equal(d.getElementById('annotationTool').hidden,true); assert.equal(d.getElementById('annotationText'),null);
+  d.querySelector('[data-tool=box]').click(); assert.equal(d.getElementById('annotationTool').value,'box'); assert.equal(d.querySelector('[data-tool=box]').getAttribute('aria-pressed'),'true');
+  d.querySelector('[data-color="#30c466"]').click(); assert.equal(d.getElementById('annotationColor').value,'#30c466');
+  d.getElementById('modalLarger').click(); d.getElementById('cancelMarker').click(); d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'620px');
+  d.getElementById('cancelMarker').click(); w.close();
 });

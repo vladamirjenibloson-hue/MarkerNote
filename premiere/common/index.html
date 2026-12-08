@@ -29,7 +29,7 @@
           <div id="reviewName" class="review-name"></div>
           <div id="summary" class="review-summary"></div>
         </div>
-        <div class="list-header"><button id="addMarker" class="done-button" type="button" disabled>+ Add at playhead</button><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to preview</span></div>
+        <div class="list-header"><button id="addMarker" class="done-button" type="button" disabled>+ Add at playhead</button><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to jump & preview</span></div>
         <div class="search-wrap"><span aria-hidden="true" class="search-icon">⌕</span><input id="search" type="search" aria-label="Search markers" placeholder="Search markers"></div>
         <div id="list" class="marker-list" aria-label="Review markers"></div>
         <div id="noResults" class="no-results" hidden>No matching markers.</div>
@@ -51,5 +51,6 @@
     </main>
     <footer class="status-bar"><span class="status-indicator" aria-hidden="true"></span><div id="status" role="status" aria-live="polite">No review package loaded.</div></footer>
   </div>
+<div id="iconTooltip" class="icon-tooltip" role="tooltip" hidden></div>
 <script src="fflate.js"></script><script src="review-core.js"></script><script src="host.js"></script><script src="panel.js"></script>
 </body></html>

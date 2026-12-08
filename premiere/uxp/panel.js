@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const colors = ['#61c070', '#e86868', '#b988e0', '#e89d5d', '#e4c95c', '#e2e2e2', '#6a9df0', '#6ecad2'];
-  let review = null, selected = null, busy = false, bytesForCache = null, state = null, imageFolded = false, cacheQueue = Promise.resolve(), loadingGeneration = 0, formMode = null, formItem = null, activeBinding = null, syncing = false;
+  let review = null, selected = null, busy = false, bytesForCache = null, state = null, imageFolded = false, cacheQueue = Promise.resolve(), loadingGeneration = 0, formMode = null, formItem = null, activeBinding = null, syncing = false, jumpQueue = Promise.resolve(), jumpRequest = 0, statusVersion = 0;
   function fingerprint(bytes) { const a = new Uint8Array(bytes); let h = 2166136261; for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); } return a.length + ':' + (h >>> 0); }
   function persist() {
     if (!window.MNHost.saveCache || !bytesForCache) return;
@@ -11,7 +11,7 @@
   }
   function visibleMarkers() { return review.manifest.markers.filter(m => !state.deleted[m.id]); }
   function updateActions() { $('deleteDone').disabled = !review || !state.binding || !visibleMarkers().some(m => state.done[m.id]); $('addMarker').disabled = !review || !state.binding; }
-  const status = msg => { $('status').textContent = msg; };
+  const status = msg => { statusVersion++; $('status').textContent = msg; };
   function menu(open) { $('actionMenu').hidden = !open; $('menuToggle').setAttribute('aria-expanded', open ? 'true' : 'false'); }
   $('menuToggle').onclick = () => menu($('actionMenu').hidden);
   document.addEventListener('click', e => { if (!$('actionMenu').hidden && !$('menuToggle').contains(e.target) && !$('actionMenu').contains(e.target)) menu(false); });
@@ -24,9 +24,22 @@
     }
     return out;
   }
+  function hideTooltip() { $('iconTooltip').hidden = true; }
+  function attachTooltip(button, label) {
+    function show() {
+      const tip = $('iconTooltip'), rect = button.getBoundingClientRect(); tip.textContent = label; tip.hidden = false;
+      const width = tip.offsetWidth || 100, height = tip.offsetHeight || 24;
+      tip.style.left = Math.max(4, Math.min(window.innerWidth - width - 4, rect.left + rect.width / 2 - width / 2)) + 'px';
+      tip.style.top = (rect.top >= height + 6 ? rect.top - height - 5 : rect.bottom + 5) + 'px';
+    }
+    button.addEventListener('mouseenter', show); button.addEventListener('mouseleave', hideTooltip);
+    button.addEventListener('focus', show); button.addEventListener('blur', hideTooltip);
+  }
+  $('list').addEventListener('scroll', hideTooltip);
+  attachTooltip($('menuToggle'), 'Review actions');
   function node(tag, className, text) { const el = document.createElement(tag); el.className = className; if (text != null) el.textContent = text; return el; }
   function render() {
-    const list = $('list'), scrollTop = list.scrollTop; list.textContent = '';
+    const list = $('list'), scrollTop = list.scrollTop; hideTooltip(); list.textContent = '';
     $('detail').hidden = !selected; $('previewEmpty').hidden = !!selected;
     if (!review) return;
     const query = $('search').value.trim().toLowerCase();
@@ -47,12 +60,12 @@
       button.appendChild(dot); button.appendChild(body);
       if (m.image) { const icon = node('span', 'marker-image-icon', '▧'); icon.title = 'Annotated frame'; icon.setAttribute('aria-label', 'Annotated frame'); button.appendChild(icon); }
       function select(focus) { selected = m; imageFolded = false; $('markerForm').hidden = true; formMode = null; formItem = null; render(); if (focus) { const active = list.querySelector('.marker.selected .marker-main'); if (active) active.focus(); } }
-      button.onclick = () => select(true); row.onclick = event => { if (event.target === row) select(true); }; row.appendChild(button);
+      button.onclick = () => { select(true); jumpTo(m); }; row.onclick = event => { if (event.target === row) { select(true); jumpTo(m); } }; row.appendChild(button);
       const actions = node('div', 'marker-actions');
       function action(name, glyph, label, handler, disabled) {
         const b = node('button', 'marker-action' + (name === 'done' && state.done[m.id] ? ' is-done' : ''), glyph);
-        b.type = 'button'; b.dataset.action = name; b.title = label; b.setAttribute('aria-label', label + ': ' + m.name); b.disabled = !!disabled;
-        b.onclick = e => { e.stopPropagation(); select(false); handler(m); }; actions.appendChild(b);
+        b.type = 'button'; b.dataset.action = name; b.title = label; b.setAttribute('aria-label', label + ': ' + m.name); b.setAttribute('aria-disabled', String(!!disabled)); attachTooltip(b, disabled ? label + ' · import first' : label);
+        b.onclick = e => { e.stopPropagation(); if (disabled) { status('Import this review into the active sequence first.'); return; } select(false); handler(m); }; actions.appendChild(b);
       }
       action('edit', '✎', 'Edit note', () => showForm('edit'), !state.binding);
       action('done', state.done[m.id] ? '↶' : '✓', state.done[m.id] ? 'Mark not done' : 'Mark done', toggleDone, false);
@@ -175,9 +188,16 @@
     finally { busy = false; updateActions(); }
   }
   $('deleteDone').onclick = () => deleteMarkers(visibleMarkers().filter(m => state.done[m.id]));
-  async function jumpTo(item) {
-    try { await requireBinding(); await window.MNHost.jump(item, state.binding); status('Jumped to the linked marker in the active sequence.'); }
-    catch (e) { status('Could not jump: ' + e.message); }
+  function jumpTo(item) {
+    const request = ++jumpRequest, boundReview = review, binding = state && state.binding, startedStatus = statusVersion;
+    jumpQueue = jumpQueue.catch(() => {}).then(async () => {
+      if (request !== jumpRequest || review !== boundReview) return;
+      await requireBinding();
+      if (request !== jumpRequest || review !== boundReview) return;
+      await window.MNHost.jump(item, binding);
+      if (request === jumpRequest && startedStatus === statusVersion) status('Jumped to the linked marker in the active sequence.');
+    }).catch(e => { if (request === jumpRequest && startedStatus === statusVersion) status('Could not jump: ' + e.message); });
+    return jumpQueue;
   }
   function clearReview() {
     review = null; state = null; selected = null; bytesForCache = null; $('reviewWorkspace').hidden = true; $('emptyState').hidden = false; $('import').disabled = true; $('deleteDone').disabled = true;
