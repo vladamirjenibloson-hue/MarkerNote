@@ -449,7 +449,12 @@
   .annotation-tool { width: 34px; height: 32px; padding: 5px; display: inline-flex; align-items: center; justify-content: center; }
   .annotation-tool svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   .annotation-tool[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .annotation-custom-color { display: inline-flex; align-items: center; gap: 5px; }
+  .annotation-color-menu { position: relative; border: 0; padding: 0; }
+  .annotation-color-menu summary { cursor: pointer; list-style: none; width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; }
+  .annotation-color-menu summary::-webkit-details-marker { display: none; }
+  .current-color { width: 17px; height: 17px; border-radius: 50%; border: 1px solid #888; background: #ff3535; }
+  .annotation-color-popover { position: absolute; z-index: 10; top: 36px; left: 0; width: 170px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 8px 24px #0008; }
+  .annotation-color-popover label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   .resize-hint { font-size: 11px; }
   .annotation-stage { overflow: hidden; display: flex; align-items: center; justify-content: center; background: #11141b; border: 1px solid var(--line); border-top: 0; padding: 12px; min-height: 160px; }
   #annotationCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 61vh; background: #161616; touch-action: none; cursor: crosshair; transform-origin: center; }
@@ -461,7 +466,6 @@
   .annotation-hint { margin: 8px 0 0; }
   .annotation-palette { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .annotation-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line); border-radius: 50%; }
-  .annotation-swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
   .annotation-swatch:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
   .annotation-layers { margin-bottom: 14px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
   .annotation-layers h4 { margin: 0 0 8px; }
@@ -471,6 +475,18 @@
   .layer-row button[aria-pressed="true"] { border-color: var(--accent2); }
   .layer-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
   .layer-edit input[type=text], .layer-edit textarea { width: 100%; min-width: 0; }
+  .layer-color-button { width: 44px; height: 29px; padding: 4px; display: inline-flex; align-items: center; }
+  .layer-color-preview { width: 100%; height: 100%; border-radius: 4px; border: 1px solid #888; }
+  .layer-color-popover { position: fixed; z-index: 100; width: min(322px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px; border: 1px solid #596172; border-radius: 12px; background: var(--panel); box-shadow: 0 12px 35px #0009; }
+  .layer-color-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; direction: ltr; }
+  .layer-color-grid + .layer-color-grid { margin-top: 8px; }
+  .layer-color-cell { width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid #687181; border-radius: 1px; }
+  .layer-color-cell[aria-pressed="true"] { outline: 2px solid var(--accent2); outline-offset: -2px; }
+  .layer-color-cell:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .layer-hex-row { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+  .layer-hex-row input[type=text] { width: 90px; min-width: 0; direction: ltr; }
+  .layer-hex-row button { padding: 6px 9px; }
+
 
   #annotationSection { min-width: 0; }
   #markerModal.annotation-mode { width: min(1320px, 96vw); }
@@ -686,8 +702,8 @@
       <span class="spacer"></span>
       <span class="hint">Match the fps of your Premiere sequence.</span>
     </div>
-    <div id="modalBackdrop" class="modal-backdrop hidden">
-  <div class="modal" id="markerModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="markerModal">
     <div class="marker-modal-heading">
       <div><h3 id="modalTitle">Add marker</h3><div class="sub mono" id="modalTc">00:00:00:00</div></div><div class="modal-resize-controls"><button id="modalSmaller" type="button" aria-label="Make dialog smaller" title="Make dialog smaller">−</button><button id="modalLarger" type="button" aria-label="Make dialog larger" title="Make dialog larger">+</button></div>
     </div>
@@ -707,7 +723,8 @@
             <button type="button" class="annotation-tool" data-tool="highlight" aria-label="Highlighter" title="Highlighter" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l2-5L16 4l4 4L10 18zM3 21h12"/></svg></button>
             <button type="button" class="annotation-tool" data-tool="text" aria-label="Text" title="Text" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
             <button type="button" class="annotation-tool" data-tool="number" aria-label="Number" title="Number" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l2-2v10M10 17h5"/></svg></button>
-            <div class="annotation-palette" role="group" aria-label="Standard colors">
+            <details class="annotation-color-menu"><summary title="Drawing colors" aria-label="Drawing colors"><span id="currentAnnotationColor" class="current-color"></span></summary>
+              <div class="annotation-color-popover"><div class="annotation-palette" aria-label="Standard colors">
               <button type="button" class="annotation-swatch" data-color="#ff3535" style="background:#ff3535" aria-label="Red" title="Red"></button>
               <button type="button" class="annotation-swatch" data-color="#ffb800" style="background:#ffb800" aria-label="Orange" title="Orange"></button>
               <button type="button" class="annotation-swatch" data-color="#ffe600" style="background:#ffe600" aria-label="Yellow" title="Yellow"></button>
@@ -715,7 +732,8 @@
               <button type="button" class="annotation-swatch" data-color="#3598ff" style="background:#3598ff" aria-label="Blue" title="Blue"></button>
               <button type="button" class="annotation-swatch" data-color="#ffffff" style="background:#fff" aria-label="White" title="White"></button>
               <button type="button" class="annotation-swatch" data-color="#000000" style="background:#000" aria-label="Black" title="Black"></button>
-            </div><label class="annotation-custom-color" for="annotationColor">Custom color <input id="annotationColor" type="color" value="#ff3535"></label>
+              </div><label for="annotationColor">Custom color <input id="annotationColor" type="color" value="#ff3535"></label></div>
+            </details>
             <div class="annotation-zoom"><button id="annotationZoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button><output id="annotationZoomLevel" aria-live="polite">100%</output><button id="annotationZoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button><button id="annotationZoomFit" type="button" aria-label="Fit image" title="Fit image">Fit</button></div>
             <button id="annotationUndo" class="annotation-tool" type="button" aria-label="Undo drawing" title="Undo drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 5 5"/></svg></button>
           </div>
@@ -725,7 +743,7 @@
       </div>
       <div class="marker-fields">
         <div id="annotationLayers" class="annotation-layers hidden"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
-          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" dir="auto" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" dir="auto" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
+          <div id="layerEdit" class="layer-edit hidden"><span id="layerColorLabel">Layer color</span><input id="layerColor" type="color" value="#ff3535" tabindex="-1" aria-hidden="true" hidden><button id="layerColorButton" class="layer-color-button" type="button" aria-labelledby="layerColorLabel" aria-haspopup="dialog" aria-expanded="false" aria-controls="layerColorPopover"><span class="layer-color-preview" aria-hidden="true"></span></button><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" dir="auto" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" dir="auto" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
         </div>
         <div class="row">
           <label class="field">Start timecode
@@ -761,6 +779,7 @@
       <button id="saveMarker" class="primary">Save marker</button>
     </div>
   </div>
+  <div id="layerColorPopover" class="layer-color-popover hidden" role="dialog" aria-labelledby="layerColorLabel"><div id="layerColorBasics" class="layer-color-grid" role="group" aria-label="Basic colors"></div><div id="layerColorShades" class="layer-color-grid" role="group" aria-label="Color shades"></div><div class="layer-hex-row"><label for="layerColorHex">Hex color</label><input id="layerColorHex" type="text" dir="ltr" spellcheck="false" maxlength="7" placeholder="#rrggbb"><button id="layerColorApply" type="button">Apply</button></div></div>
 </div>
 
 <div id="converterBackdrop" class="modal-backdrop hidden">
@@ -1978,6 +1997,8 @@
     $("#layerEmpty").classList.toggle("hidden", annotationStrokes.length > 0);
     $("#layerLegacy").classList.toggle("hidden", !annotationLegacy);
     $("#layerEdit").classList.toggle("hidden", annotationSelected < 0 || !annotationStrokes[annotationSelected]);
+    closeLayerColorPopover();
+    updateLayerColorUI();
     annotationStrokes.forEach((layer, i) => {
       const row = document.createElement("div"), button = document.createElement("button"); row.className = "layer-row"; button.type = "button";
       button.textContent = (i + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
@@ -2058,6 +2079,7 @@
   }
 
   function closeMarkerDialog(cancelled) {
+    closeLayerColorPopover();
     const modal = $("#markerModal");
     markerDialogSizes[modal.classList.contains("annotation-mode") ? "annotation" : "normal"] = modal.style.width || modal.style.height ? { width: modal.style.width, height: modal.style.height } : null;
     modalBackdrop.classList.add("hidden");
@@ -2774,7 +2796,7 @@
 
   function handleGlobalShortcut(e) {
     if (!modalBackdrop.classList.contains("hidden")) {
-      if (e.key === "Escape") { e.preventDefault(); closeMarkerDialog(true); }
+      if (e.key === "Escape") { e.preventDefault(); if (!$("#layerColorPopover").classList.contains("hidden")) { closeLayerColorPopover(); $("#layerColorButton").focus(); } else closeMarkerDialog(true); }
       return;
     }
     if (e.key === "Escape") {
@@ -2922,13 +2944,9 @@
   }
   document.querySelectorAll(".annotation-tool[data-tool]").forEach(button => button.addEventListener("click", () => setAnnotationTool(button.dataset.tool)));
   $("#annotationTool").addEventListener("change", () => setAnnotationTool($("#annotationTool").value));
-  function updateDrawingColor() {
-    const color = $("#annotationColor").value.toLowerCase();
-    document.querySelectorAll(".annotation-swatch").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.color === color)));
-  }
+  function updateDrawingColor() { $("#currentAnnotationColor").style.backgroundColor = $("#annotationColor").value; }
   $("#annotationColor").addEventListener("input", updateDrawingColor);
-  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; updateDrawingColor(); }));
-  updateDrawingColor();
+  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; updateDrawingColor(); button.closest("details").open = false; }));
   function resizeMarkerModal(delta) {
     const modal = $("#markerModal"), rect = modal.getBoundingClientRect();
     modal.style.width = Math.max(320, Math.min(window.innerWidth - 36, rect.width + delta)) + "px";
@@ -2936,7 +2954,60 @@
   }
   $("#modalSmaller").addEventListener("click", () => resizeMarkerModal(-100));
   $("#modalLarger").addEventListener("click", () => resizeMarkerModal(100));
-  $("#layerColor").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; paintAnnotation(); });
+  // This palette is drawn by MarkerNote rather than by the host browser, so it
+  // has the same swatches in Electron, Safari and Chromium on every platform.
+  const paletteBasics = ["#ff3535", "#ff9500", "#ffe600", "#30c466", "#00dede", "#0055ff", "#ed35e8", "#8e248e", "#a97844", "#ffffff", "#999999", "#000000"];
+  const paletteHues = [195, 220, 245, 280, 320, 350, 5, 25, 40, 55, 70, 90];
+  function paletteHex(hue, saturation, lightness) {
+    const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation, x = chroma * (1 - Math.abs((hue / 60) % 2 - 1)), m = lightness - chroma / 2;
+    let rgb = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0] : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma] : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
+    return "#" + rgb.map(c => Math.round((c + m) * 255).toString(16).padStart(2, "0")).join("");
+  }
+  const grayscale = Array.from({ length: 12 }, (_, i) => { const n = Math.round(255 * (11 - i) / 11).toString(16).padStart(2, "0"); return "#" + n.repeat(3); });
+  const shades = Array.from({ length: 9 }, (_, row) => paletteHues.map(h => paletteHex(h, .9, .12 + row * .093))).flat();
+  function addColorCell(container, color) {
+    const button = document.createElement("button"); button.type = "button"; button.className = "layer-color-cell"; button.dataset.color = color;
+    button.style.backgroundColor = color; button.title = color; button.setAttribute("aria-label", color); button.setAttribute("aria-pressed", "false"); button.tabIndex = -1;
+    button.addEventListener("click", () => { setLayerColor(color); closeLayerColorPopover(); $("#layerColorButton").focus(); }); container.appendChild(button);
+  }
+  paletteBasics.forEach(color => addColorCell($("#layerColorBasics"), color));
+  grayscale.concat(shades).forEach(color => addColorCell($("#layerColorShades"), color));
+  function updateLayerColorUI() {
+    const color = $("#layerColor").value.toLowerCase(); $(".layer-color-preview").style.backgroundColor = color; $("#layerColorHex").value = color; $("#layerColorHex").setCustomValidity("");
+    let matched = false;
+    document.querySelectorAll(".layer-color-cell").forEach(button => { const selected = !matched && button.dataset.color === color; if (selected) matched = true; button.setAttribute("aria-pressed", String(selected)); button.tabIndex = selected ? 0 : -1; });
+    if (!matched) $("#layerColorBasics").firstElementChild.tabIndex = 0;
+  }
+  function setLayerColor(color) { $("#layerColor").value = color; $("#layerColor").dispatchEvent(new Event("input", { bubbles: true })); }
+  function closeLayerColorPopover() { $("#layerColorPopover").classList.add("hidden"); $("#layerColorButton").setAttribute("aria-expanded", "false"); }
+  function openLayerColorPopover() {
+    const popup = $("#layerColorPopover"), button = $("#layerColorButton"), rect = button.getBoundingClientRect();
+    updateLayerColorUI(); popup.classList.remove("hidden"); button.setAttribute("aria-expanded", "true");
+    const width = popup.offsetWidth, height = popup.offsetHeight;
+    popup.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + "px";
+    popup.style.top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - height - 8)) + "px";
+    popup.querySelector('.layer-color-cell[tabindex="0"]').focus();
+  }
+  $("#layerColorButton").addEventListener("click", () => { if ($("#layerColorPopover").classList.contains("hidden")) openLayerColorPopover(); else closeLayerColorPopover(); });
+  document.addEventListener("pointerdown", e => { if (!$("#layerColorPopover").contains(e.target) && !$("#layerColorButton").contains(e.target)) closeLayerColorPopover(); });
+  $("#markerModal").addEventListener("scroll", closeLayerColorPopover);
+  window.addEventListener("resize", closeLayerColorPopover);
+  $("#layerColorPopover").addEventListener("keydown", e => {
+    if (!e.target.classList.contains("layer-color-cell")) return;
+    const buttons = Array.from(document.querySelectorAll(".layer-color-cell")), index = buttons.indexOf(e.target);
+    const delta = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 12, ArrowUp: -12 }[e.key];
+    if (delta != null) { e.preventDefault(); const next = buttons[Math.max(0, Math.min(buttons.length - 1, index + delta))]; e.target.tabIndex = -1; next.tabIndex = 0; next.focus(); }
+  });
+  function applyLayerHex() {
+    const input = $("#layerColorHex"), value = input.value.trim();
+    if (!/^#[0-9a-f]{6}$/i.test(value)) { input.setCustomValidity(t("Enter a hex color like #ff3535")); input.reportValidity(); return; }
+    input.setCustomValidity(""); setLayerColor(value); closeLayerColorPopover(); $("#layerColorButton").focus();
+  }
+  $("#layerColorHex").addEventListener("input", e => e.target.setCustomValidity(""));
+  $("#layerColorHex").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); applyLayerHex(); } });
+  $("#layerColorApply").addEventListener("click", applyLayerHex);
+  $("#layerColor").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; updateLayerColorUI(); if (!layer) return; layer.color = $("#layerColor").value; paintAnnotation(); });
+  updateLayerColorUI();
   $("#layerLabel").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.text = $("#layerLabel").value; paintAnnotation(); });
   $("#layerText").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.note = $("#layerText").value; const button = $("#layerList").children[annotationSelected]?.querySelector("button"); if (button) button.textContent = (annotationSelected + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); });
   $("#layerDelete").addEventListener("click", () => { if (annotationSelected < 0) return; annotationStrokes.splice(annotationSelected, 1); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
