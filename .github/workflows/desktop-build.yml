@@ -6,7 +6,32 @@ on:
 permissions:
   contents: read
 jobs:
+  prepare-draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check or create draft release
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v${version}"
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | [.tag_name, .draft] | @tsv')
+          draft=$(printf '%s\n' "$releases" | awk -F '\t' -v tag="$tag" '$1 == tag {print $2}')
+          if [ -n "$draft" ]; then
+            [ "$draft" = true ] || { echo '::error::Refusing to modify a published release.'; exit 1; }
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "Build in progress."
+          fi
   build:
+    needs: prepare-draft
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -39,9 +64,17 @@ jobs:
         run: npm run dist -- ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Stage release builds without Actions artifact storage
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/stage-release.sh dist/*.dmg dist/*.zip dist/*.exe dist/*.AppImage
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[draft-release]')
         with:
           name: MarkerNote-${{ matrix.os }}
+          retention-days: 1
           path: |
             dist/*.dmg
             dist/*.zip
@@ -49,14 +82,24 @@ jobs:
             dist/*.AppImage
           if-no-files-found: error
   package-premiere:
+    needs: prepare-draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Package experimental Premiere extensions
         run: node scripts/package-premiere.js
+      - name: Stage Premiere ZIP
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/stage-release.sh dist/MarkerNote-Premiere-extensions-*.zip
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[draft-release]')
         with:
           name: MarkerNote-Premiere-extensions
+          retention-days: 1
           path: dist/MarkerNote-Premiere-extensions-*.zip
           if-no-files-found: error
   draft-release:
@@ -70,29 +113,42 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-      - name: Create or update draft prerelease
+      - name: Verify and update draft prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          set -euo pipefail
           version=$(node -p "require('./package.json').version")
           tag="v${version}"
+          [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ] || { echo '::error::Release is no longer a draft.'; exit 1; }
+          mkdir -p staging release-assets
+          gh release download "$tag" --pattern "stage-${GITHUB_RUN_ID}-*" --dir staging
+          for file in staging/*; do mv "$file" "release-assets/${file##*/stage-${GITHUB_RUN_ID}-}"; done
+          expected=("MarkerNote-${version}-arm64-mac.zip" "MarkerNote-${version}-arm64.dmg" "MarkerNote-${version}-mac.zip" "MarkerNote-${version}.dmg" "MarkerNote-${version}.AppImage" "MarkerNote.${version}.exe" "MarkerNote.Setup.${version}.exe" "MarkerNote-Premiere-extensions-${version}.zip")
+          for file in "${expected[@]}"; do [ -s "release-assets/$file" ] || { echo "::error::Missing release asset $file"; exit 1; }; done
+          [ "$(find release-assets -type f | wc -l)" -eq "${#expected[@]}" ] || { echo '::error::Unexpected staged assets'; exit 1; }
           notes="Unsigned test builds for macOS, Windows, and Linux, plus a ZIP containing experimental Premiere CEP and UXP panels and their setup guide, built from commit ${GITHUB_SHA}. The Premiere panels are unsigned development prototypes and have not been tested in Premiere. Test on duplicate projects before use. macOS and Windows may show security warnings."
-          # Listing first distinguishes a missing release from an API/permission failure.
-          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | [.tag_name, .draft] | @tsv')
-          draft=$(printf '%s\n' "$releases" | awk -F '\t' -v tag="$tag" '$1 == tag {print $2}')
-          if [ -n "$draft" ]; then
-            if [ "$draft" != true ]; then
-              echo "::error::Refusing to replace assets on a published release."
-              exit 1
-            fi
-            gh release edit "$tag" --draft --prerelease --title "MarkerNote ${version} (rebuild in progress)" --notes "Rebuild in progress; do not use these files yet."
-            gh release upload "$tag" release-assets/* --clobber
-            gh release edit "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
-          else
-            gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
-          fi
+          gh release edit "$tag" --draft --prerelease --title "MarkerNote ${version} (rebuild in progress)" --notes "Rebuild in progress; do not use these files yet."
+          gh release upload "$tag" release-assets/* --clobber
+          gh release edit "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
+  cleanup-staging:
+    if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+    needs: [prepare-draft, build, package-premiere, draft-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove this run's temporary release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+          all_names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          names=$(printf '%s\n' "$all_names" | grep "^stage-${GITHUB_RUN_ID}-" || true)
+          while IFS= read -r name; do
+            [ -z "$name" ] || gh release delete-asset "$tag" "$name" --yes
+          done <<< "$names"
