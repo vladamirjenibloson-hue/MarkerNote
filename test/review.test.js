@@ -124,8 +124,16 @@ test('Premiere release ZIP contains both self-contained panels and setup guide',
   try {
     const output = path.join(dir, 'panels.zip');
     child.execFileSync(process.execPath, ['scripts/package-premiere.js', output]);
-    const files = zip.unzipSync(new Uint8Array(fs.readFileSync(output)));
-    for (const name of ['README.md', 'cep/CSXS/manifest.xml', 'cep/jsx/host.jsx', 'cep/fflate.js', 'cep/fflate-LICENSE.txt', 'uxp/manifest.json', 'uxp/host.js', 'uxp/fflate.js', 'uxp/fflate-LICENSE.txt', 'common/review-core.js']) {
+    const bytes = fs.readFileSync(output), files = zip.unzipSync(new Uint8Array(bytes));
+    const end = bytes.lastIndexOf(Buffer.from([0x50,0x4b,0x05,0x06])); let offset = bytes.readUInt32LE(end + 16), mode = null;
+    while (bytes.readUInt32LE(offset) === 0x02014b50) {
+      const nameLength = bytes.readUInt16LE(offset + 28), extraLength = bytes.readUInt16LE(offset + 30), commentLength = bytes.readUInt16LE(offset + 32);
+      const name = bytes.subarray(offset + 46, offset + 46 + nameLength).toString();
+      if (name.endsWith('/Install-CEP-mac.command')) { assert.equal(bytes.readUInt8(offset + 5), 3); mode = bytes.readUInt32LE(offset + 38) >>> 16; }
+      offset += 46 + nameLength + extraLength + commentLength;
+    }
+    assert.equal(mode & 0o777, 0o755, 'macOS installer should remain executable when extracted');
+    for (const name of ['README.md', 'Install-CEP-mac.command', 'Install-CEP-Windows.bat', 'cep/CSXS/manifest.xml', 'cep/jsx/host.jsx', 'cep/fflate.js', 'cep/fflate-LICENSE.txt', 'uxp/manifest.json', 'uxp/host.js', 'uxp/fflate.js', 'uxp/fflate-LICENSE.txt', 'common/review-core.js']) {
       assert.ok(files['MarkerNote-Premiere/' + name], `missing ${name}`);
       assert.deepEqual(Buffer.from(files['MarkerNote-Premiere/' + name]), fs.readFileSync('premiere/' + name));
     }
@@ -310,4 +318,24 @@ test('review panel applies automatic text direction to user content and editor f
   const d=w.document; for(const id of ['search','formName','formComment','title','note'])assert.equal(d.getElementById(id).dir,'auto');
   assert.equal(d.querySelector('.marker-name').dir,'auto');assert.equal(d.querySelector('.marker-comment').dir,'auto');d.querySelector('.marker-main').click();
   assert.equal(d.getElementById('note').textContent,'ملاحظة English 123'); w.close();
+});
+
+test('macOS CEP installer confirms, installs, backs up, and reports settings failures', {skip: process.platform === 'win32'}, () => {
+  const path=require('node:path'), os=require('node:os'), child=require('node:child_process');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'markernote installer ')), bin=path.join(dir,'bin'), home=path.join(dir,'home with spaces'), log=path.join(dir,'defaults.log');
+  try {
+    fs.mkdirSync(bin,{recursive:true});fs.mkdirSync(home,{recursive:true});
+    fs.writeFileSync(path.join(bin,'uname'),'#!/bin/sh\necho Darwin\n',{mode:0o755});
+    fs.writeFileSync(path.join(bin,'defaults'),'#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_DEFAULTS_LOG"\nif [ "${FAIL_12:-}" = yes ] && [ "$2" = com.adobe.CSXS.12 ]; then exit 1; fi\n',{mode:0o755});
+    const env={...process.env, HOME:home, PATH:bin+path.delimiter+process.env.PATH,TEST_DEFAULTS_LOG:log};
+    const run=(input,extra={})=>child.spawnSync('/bin/bash',[path.resolve('premiere/Install-CEP-mac.command')],{input,encoding:'utf8',env:{...env,...extra}});
+    const parent=path.join(home,'Library/Application Support/Adobe/CEP/extensions'), dest=path.join(parent,'MarkerNoteReview');
+    let result=run('no\n');assert.equal(result.status,0);assert.match(result.stdout,/Cancelled/);assert.equal(fs.existsSync(parent),false);
+    result=run('YES\n');assert.equal(result.status,0,result.stdout+result.stderr);assert.ok(fs.existsSync(path.join(dest,'CSXS/manifest.xml')));
+    assert.match(fs.readFileSync(log,'utf8'),/write com\.adobe\.CSXS\.11 PlayerDebugMode -string 1/);assert.match(fs.readFileSync(log,'utf8'),/write com\.adobe\.CSXS\.12 PlayerDebugMode -string 1/);
+    fs.writeFileSync(path.join(dest,'old-file'),'preserve me'); result=run('YES\n'); assert.equal(result.status,0,result.stdout+result.stderr);
+    const root=path.join(home,'Library/Application Support/Adobe/MarkerNote-backups');const backups=fs.readdirSync(root);assert.equal(backups.length,1);
+    assert.equal(fs.readFileSync(path.join(root,backups[0],'MarkerNoteReview/old-file'),'utf8'),'preserve me');assert.equal(fs.existsSync(path.join(dest,'old-file')),false);
+    result=run('YES\n',{FAIL_12:'yes'});assert.equal(result.status,1);assert.match(result.stdout,/CSXS 12 failed/);assert.ok(fs.existsSync(path.join(dest,'CSXS/manifest.xml')));
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });

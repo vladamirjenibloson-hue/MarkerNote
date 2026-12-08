@@ -18,11 +18,16 @@ The panel adds `[MarkerNote:<id>]` to each imported marker's comments to link it
 
 ## Premiere 2024 / early 2025: CEP
 
-1. Close Premiere. Copy the whole `cep` directory to a folder named `MarkerNoteReview` under the user CEP extensions directory:
-   - Windows: `%APPDATA%\Adobe\CEP\extensions\MarkerNoteReview`
-   - macOS: `~/Library/Application Support/Adobe/CEP/extensions/MarkerNoteReview`
-2. The prototype is unsigned. A development system must allow unsigned CEP extensions for the CSXS runtime used by the installed Premiere version. Adobe documents `PlayerDebugMode` settings and signing in its [CEP sample instructions](https://github.com/Adobe-CEP/Samples/blob/master/PProPanel/ReadMe.md). Enabling debug mode reduces extension security; use only trusted extensions and disable it again after testing.
-3. Restart Premiere and open **Window → Extensions → MarkerNote Review** (the menu name may vary by Premiere version).
+1. Quit Premiere completely. Extract the **entire ZIP**, keeping `cep` beside both installer files.
+2. On Windows, double-click **Install-CEP-Windows.bat**. On macOS, double-click **Install-CEP-mac.command**. Read the notice and confirm: press `Y` on Windows or type `YES` on macOS. The installer copies the CEP panel to the current user's extension folder and enables unsigned CEP extensions using `PlayerDebugMode` for CSXS 11 and 12. It does not require administrator access. If an older `MarkerNoteReview` folder exists, it is moved to the Adobe `MarkerNote-backups` folder, outside the extensions directory. If macOS reports the `.command` file is not executable after extraction, run `chmod u+x` on that file in Terminal; macOS may also ask you to approve opening a downloaded script.
+3. Start Premiere and open **Window → Extensions → MarkerNote Review** (the menu name may vary). If macOS does not pick up the setting, log out and back in or restart the Mac.
+
+**Security:** debug mode allows other unsigned CEP extensions to load too, across Adobe applications using CSXS 11/12. Only enable it on a development machine and install trusted extensions. It remains enabled after removing the panel. The script sets both versions because the runtime varies across Premiere versions; it does not alter UXP settings. Before installing, you can record existing settings so you can restore them afterward:
+
+- Windows: `reg query "HKCU\Software\Adobe\CSXS.11" /v PlayerDebugMode` and the same for `CSXS.12`. Restore the previous value with `reg add` or delete the `PlayerDebugMode` value with `reg delete` if it did not previously exist. Only change that value, not the entire CSXS key.
+- macOS: `defaults read com.adobe.CSXS.11 PlayerDebugMode` and the same for `com.adobe.CSXS.12`. Restore the previous value with `defaults write` or use `defaults delete com.adobe.CSXS.11 PlayerDebugMode` (and `.12`) if it did not previously exist.
+
+For manual installation, copy `cep` as `MarkerNoteReview` into `%APPDATA%\Adobe\CEP\extensions` on Windows or `~/Library/Application Support/Adobe/CEP/extensions` on macOS, and set the applicable CSXS version's `PlayerDebugMode` to string `1`. Adobe documents debug mode and signing in its [CEP sample instructions](https://github.com/Adobe-CEP/Samples/blob/master/PProPanel/ReadMe.md). To uninstall the panel, delete only the installed `MarkerNoteReview` folder and separately restore the debug settings; leave other extensions untouched. An installer failure can leave the copied panel or one of the debug settings in place; check its output and the settings above before retrying.
 
 This panel requires Premiere 24.0+ and CSXS 11+. Verify the actual host and runtime; manifest version declarations are not proof of compatibility. A signed ZXP would be needed for normal distribution.
 

@@ -13,10 +13,12 @@ function add(relative) {
   if (fs.statSync(full).isDirectory()) {
     for (const name of fs.readdirSync(full).sort()) add(path.join(relative, name));
   } else {
-    files['MarkerNote-Premiere/' + relative.split(path.sep).join('/')] = new Uint8Array(fs.readFileSync(full));
+    const data = new Uint8Array(fs.readFileSync(full));
+    // Preserve an executable bit for Finder's .command launcher when the ZIP is extracted.
+    files['MarkerNote-Premiere/' + relative.split(path.sep).join('/')] = relative.endsWith('.command') ? [data, { os: 3, attrs: (0o100755 << 16) >>> 0 }] : data;
   }
 }
-for (const entry of ['README.md', 'cep', 'uxp', 'common']) add(entry);
+for (const entry of ['README.md', 'Install-CEP-mac.command', 'Install-CEP-Windows.bat', 'cep', 'uxp', 'common']) add(entry);
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
 fs.writeFileSync(output, zipSync(files));
 console.log(output);
