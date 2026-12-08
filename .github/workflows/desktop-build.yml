@@ -48,9 +48,20 @@ jobs:
             dist/*.exe
             dist/*.AppImage
           if-no-files-found: error
+  package-premiere:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package experimental Premiere extensions
+        run: node scripts/package-premiere.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarkerNote-Premiere-extensions
+          path: dist/MarkerNote-Premiere-extensions-*.zip
+          if-no-files-found: error
   draft-release:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
-    needs: build
+    needs: [build, package-premiere]
     runs-on: ubuntu-latest
     concurrency:
       group: draft-release-${{ github.repository }}
@@ -70,7 +81,7 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           tag="v${version}"
-          notes="Unsigned test builds for macOS, Windows, and Linux, built from commit ${GITHUB_SHA}. Test on each platform before publishing. macOS and Windows may show security warnings."
+          notes="Unsigned test builds for macOS, Windows, and Linux, plus a ZIP containing experimental Premiere CEP and UXP panels and their setup guide, built from commit ${GITHUB_SHA}. The Premiere panels are unsigned development prototypes and have not been tested in Premiere. Test on duplicate projects before use. macOS and Windows may show security warnings."
           # Listing first distinguishes a missing release from an API/permission failure.
           releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | [.tag_name, .draft] | @tsv')
           draft=$(printf '%s\n' "$releases" | awk -F '\t' -v tag="$tag" '$1 == tag {print $2}')

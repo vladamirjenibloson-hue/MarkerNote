@@ -1,6 +1,6 @@
 # MarkerNote Review — experimental Premiere panels
 
-These are **development prototypes**, not signed installers. They have automated tests with mocked Premiere APIs but have **not been run inside Premiere**, and compatibility with any particular Premiere release, host, project, or OS is not yet confirmed. Back up your project and test on a duplicate sequence first. They do not depend on Markerbox.
+These are **development prototypes**, not signed installers. Extract the release ZIP to access the `cep` and `uxp` folders and this guide. They have automated tests with mocked Premiere APIs but have **not been run inside Premiere**, and compatibility with any particular Premiere release, host, project, or OS is not yet confirmed. Back up your project and test on a duplicate sequence first. They do not depend on Markerbox.
 
 ## Workflow
 

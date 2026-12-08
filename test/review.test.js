@@ -79,3 +79,17 @@ test('each deployable panel contains current shared validation and UI', () => {
     assert.equal(fs.readFileSync(`premiere/${panel}/fflate.js`,'utf8'),fs.readFileSync('vendor/fflate.js','utf8'));
   }
 });
+
+test('Premiere release ZIP contains both self-contained panels and setup guide', () => {
+  const os = require('node:os'), path = require('node:path'), child = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'markernote-extension-'));
+  try {
+    const output = path.join(dir, 'panels.zip');
+    child.execFileSync(process.execPath, ['scripts/package-premiere.js', output]);
+    const files = zip.unzipSync(new Uint8Array(fs.readFileSync(output)));
+    for (const name of ['README.md', 'cep/CSXS/manifest.xml', 'cep/jsx/host.jsx', 'cep/fflate.js', 'cep/fflate-LICENSE.txt', 'uxp/manifest.json', 'uxp/host.js', 'uxp/fflate.js', 'uxp/fflate-LICENSE.txt', 'common/review-core.js']) {
+      assert.ok(files['MarkerNote-Premiere/' + name], `missing ${name}`);
+      assert.deepEqual(Buffer.from(files['MarkerNote-Premiere/' + name]), fs.readFileSync('premiere/' + name));
+    }
+  } finally { fs.rmSync(dir, { recursive:true, force:true }); }
+});
