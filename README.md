@@ -67,12 +67,13 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 1. Click **Open video** (or drop a video onto the window). This creates a **project** for that video and restores it automatically next time.
 2. Click **Projects** and **Open** to restore a video. On the desktop, the original path is remembered. In supported browsers (typically Chrome/Edge in a secure context), a file handle is remembered, although the browser may ask for access again. If access is denied, the file moved, the browser cannot persist handles, or this is an older project, choose **Relink** and select the file once. The same video reopens its existing project without duplicates.
 3. Watch normally. Useful keys:
-   - **M** — pause and add a note at the current frame
+   - **M** — pause and add a point note at the current frame
+   - **B / N** — set the range start, then set the end and open the note window. End must be at least one selected-sequence frame after start.
 
    These keys keep working after you click a button, choose a speed from the menu or drag the volume — the control does not steal the next Space.
    - **Space / K** — play/pause; a single click on the video also toggles playback
    - **J / L** — back/forward by the seek jump (3 s by default)
-   - **← / →** — back/forward by the seek jump; hold to keep seeking (**Shift** = 1 s)
+   - **← / →** — step one frame when paused; while playing, seek by the configured jump (**Shift** = 1 s). Hold to repeat.
    - **, / .** — previous/next frame (pauses playback)
    - **↓ / ↑** — decrease/increase volume by 5% (hold to repeat; **Shift** = 1%)
    - **[ / ]** — slower/faster
@@ -82,11 +83,19 @@ Your video is never uploaded anywhere, and video files are never copied into `ou
 4. **Click** a marker to select/highlight it and jump to it. **Double-click** a marker to reopen the note editor. Markers also appear on the exact seek-bar track.
 5. Notes, fps, start timecode, volume, speed and the current playhead are saved automatically in the project, inside its folder in `output/`. Use **Save** or **Ctrl/Cmd+S** to force a save, and **Projects** to rename/delete/re-link. Export a JSON backup to move work between browsers.
 
+For a range, press B or **Set start**, move to the end and press N or **Set end**, then save the note. Playback can continue while selecting the range. Press B again to replace the pending start; **Clear range start** discards it. Cancel keeps the pending start; switching projects clears it. M remains a point marker. Edit saved start/end timecodes in the note window; clear the end for a point marker. Range boundaries use the selected sequence frame rate.
+
 Small on-video overlays briefly show playback, speed, and volume changes, including in fullscreen.
 
-The **Seek jump** setting controls how far J/L and the left/right arrow keys move. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
+The **Seek jump** setting controls how far J/L move and how far the left/right arrow keys move while playing. When paused, left/right step one frame using the selected sequence frame rate; if this differs from the video frame rate, or the video has a variable frame rate, the step may not match one source frame exactly. It defaults to **3 seconds** and can be set to 1, 2, 3, 5, 10, 15 or 30 seconds. Your choice is remembered.
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.
+
+## Visual annotations and Premiere panel (experimental)
+
+Press **A** or click **Annotate (A)** to pause and capture the current frame. Draw with the arrow, box or pen, choose a color, undo current strokes, and save the note. **M** remains text-only; **B/N** creates text-only ranges. Captured images are stored in the project and JSON backups, so files and browser storage can grow quickly. Existing strokes are flattened into the image; later edits can add strokes but cannot individually undo old ones. The image timestamp cannot be changed without making a new annotated marker. Captures use the frame the browser can decode, which may not correspond to a source frame in variable-frame-rate video.
+
+Export **Premiere review package (.zip)** to include markers, Markerbox TSV and PNG images only for annotated points. The experimental Premiere panels can import markers and display those images; the images are not native Program Monitor overlays. See [Premiere panel setup and limitations](premiere/README.md). Annotation import has been reported working in Premiere; compatibility across versions and systems still needs verification. Test on a duplicate sequence and keep the ZIP for reopening and sharing. The ZIP contains frame images and the video filename; share accordingly. Browser-only storage can fill up: use the desktop app or a project folder and keep JSON backups.
 
 ## Sending markers to Premiere Pro
 
@@ -98,10 +107,10 @@ Set **Sequence frame rate** to the fps of your Premiere sequence *before* export
 2. In Premiere Pro, open the Markerbox panel and its text-area import.
 3. Paste and run the import.
 
-The clipboard contains tab-separated columns in the order Markerbox documents:
+The clipboard contains tab-separated columns in the order Markerbox documents. The second column is an absolute end time (equal to the start for a point marker), consistently across all rows:
 
 ```
-time    duration    color (0–7)    type    name    comment
+time    end time    color (0–7)    type    name    comment
 ```
 
 ### Option B — CSV file
@@ -136,7 +145,7 @@ Click **CSV → Markerbox paste…**, then choose a `.csv`, `.tsv` or `.txt` fil
 - our Markerbox TSV
 - comma-separated CSV with quoted fields, including an optional Color column
 
-Click **Convert**, then **Copy for Markerbox**. The output uses Markerbox's required order: `time, duration, color (0–7), type, name, comment`, with CRLF line endings. Paste it into Markerbox's text area on your Mac.
+Click **Convert**, then **Copy for Markerbox**. The output uses Markerbox's required order: `time, end time, color (0–7), type, name, comment`, with CRLF line endings. Paste it into Markerbox's text area on your Mac.
 
 ### Backup
 

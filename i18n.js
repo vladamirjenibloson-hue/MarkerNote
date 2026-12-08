@@ -1,8 +1,46 @@
 // UI translations. Marker data, timecodes and export format tokens stay unchanged.
 window.MarkerNoteI18n = (() => {
   const pairs = [
+    ['Hand tool','أداة اليد','Qalabka gacanta'], ['Zoom in','تكبير','Soo dhawayn'], ['Zoom out','تصغير','Fogee'], ['Fit image','ملاءمة الصورة','Waafaji sawirka'], ['Fit','ملاءمة','Waafaji'],
+    ['Drag the corner to resize','اسحب الزاوية لتغيير الحجم','Jiid geeska si aad u cabbirto'],
+    ['Drawing text','نص الرسم','Qoraalka sawirka'], ['Layer note','ملاحظة الطبقة','Qoraalka lakabka'],
+    ['Line','خط','Xariiq'], ['Ellipse','شكل بيضاوي','Qaab ukun'], ['Highlighter','تمييز','Muujiye'], ['Text','نص','Qoraal'], ['Number','رقم','Lambar'],
+    ['Move selected layer','تحريك الطبقة المحددة','Dhaqaaji lakabka la doortay'], ['Custom color','لون مخصص','Midab gaar ah'], ['Text / number','نص / رقم','Qoraal / lambar'],
+    ['Annotation layers','طبقات الرسم','Lakabyada sawirka'], ['No editable layers yet.','لا توجد طبقات قابلة للتعديل بعد.','Weli ma jiraan lakabyo la tafatiri karo.'],
+    ['Earlier drawings are flattened into the frame and cannot be edited separately.','الرسومات السابقة مدمجة في الإطار ولا يمكن تعديلها بشكل منفصل.','Sawirradii hore waxay ku dhex jiraan fareemka si gaar ahna looma tafatiri karo.'],
+    ['Layer color','لون الطبقة','Midabka lakabka'], ['Apply changes','تطبيق التغييرات','Hir geli isbeddellada'], ['Delete layer','حذف الطبقة','Tirtir lakabka'],
+    ['Enter a text label first','أدخل النص أولاً','Marka hore geli qoraal'],
+    ['Frame annotation','الرسم على الإطار','Sawirka fareemka'],
+    ['Add annotated marker','إضافة علامة مرسومة','Ku dar calaamad sawir leh'],
+    ['Edit annotated marker','تعديل العلامة المرسومة','Wax ka beddel calaamadda sawirka leh'],
+    ['✎ Annotate (A)','✎ رسم ملاحظة (A)','✎ Sawir qoraal (A)'],
+    ['Add annotated marker (A)','إضافة علامة مرسومة (A)','Ku dar calaamad sawir leh (A)'],
+    ['Drawing tool','أداة الرسم','Qalabka sawirka'], ['Arrow','سهم','Fallaar'], ['Box','مربع','Sanduuq'], ['Pen','قلم','Qalin'],
+    ['Color','اللون','Midab'], ['Undo drawing','تراجع عن الرسم','Ka noqo sawirka'],
+    ['Frame annotation canvas','لوحة الرسم على الإطار','Goobta sawirka fareemka'],
+    ['Draw on the captured frame. The snapshot belongs to this point marker.','ارسم على الإطار الملتقط. الصورة مرتبطة بهذه العلامة.','Ku sawir fareemka la qabtay. Sawirku wuxuu la socdaa calaamaddan.'],
+    ['Premiere review package (.zip)','حزمة مراجعة Premiere (.zip)','Xirmada dib u eegista Premiere (.zip)'],
+    ['Wait for the video frame to load','انتظر تحميل إطار الفيديو','Sug fareemka muuqaalka'],
+    ['Could not capture this video frame','تعذر التقاط إطار الفيديو','Lama qaban karo fareemkan'],
+    ['Wait for the annotation image to load','انتظر تحميل صورة الملاحظة','Sug sawirka qoraalka'],
+    ['Could not save the annotation image','تعذر حفظ صورة الملاحظة','Lama kaydin karo sawirka'],
+    ['Review package exported','تم تصدير حزمة المراجعة','Xirmada dib u eegista waa la dhoofiyey'],
+    ['Set start (B)','تحديد البداية (B)','Deji bilowga (B)'],
+    ['Set end (N)','تحديد النهاية (N)','Deji dhammaadka (N)'],
+    ['Set range start (B)','تحديد بداية النطاق (B)','Deji bilowga xadka (B)'],
+    ['Set range end and add a note (N)','تحديد نهاية النطاق وإضافة ملاحظة (N)','Deji dhammaadka xadka oo ku dar qoraal (N)'],
+    ['Clear range start','مسح بداية النطاق','Tirtir bilowga xadka'],
+    ['No range start set','لم تُحدد بداية النطاق','Bilowga xadka lama dejin'],
+    ['Range start:','بداية النطاق:','Bilowga xadka:'],
+    ['Set a range start first','حدد بداية النطاق أولاً','Marka hore deji bilowga xadka'],
+    ['Range end must be at least one frame after the start','يجب أن تكون نهاية النطاق بعد البداية بإطار واحد على الأقل','Dhammaadka xadku waa inuu bilowga ka dambeeyaa ugu yaraan hal fareem'],
+    ['Enter valid timecodes within the video; range end must be after start','أدخل رموزاً زمنية صحيحة ضمن الفيديو؛ يجب أن تكون النهاية بعد البداية','Geli waqtiyo sax ah oo muuqaalka ku jira; dhammaadku waa inuu bilowga ka dambeeyaa'],
+    ['Start timecode','الرمز الزمني للبداية','Waqtiga bilowga'],
+    ['End timecode (optional)','الرمز الزمني للنهاية (اختياري)','Waqtiga dhammaadka (ikhtiyaari)'],
+    ['Point marker','علامة نقطة','Calaamad hal dhibic'],
     ['No markers yet. Press M while watching to add a note.','لا توجد علامات بعد. اضغط M أثناء المشاهدة لإضافة ملاحظة.','Weli calaamad ma jirto. Riix M markaad daawanayso si aad qoraal u darto.'],
     ['No saved projects yet. Open a video to create one.','لا توجد مشاريع محفوظة بعد. افتح فيديو لإنشاء مشروع.','Weli mashruuc la kaydiyey ma jiro. Fur muuqaal si aad u abuurto.'],
+    ['Frame','إطار','Fareem'],
     ['Playing','جارٍ التشغيل','Waa socda'], ['Paused','متوقف مؤقتاً','Waa hakad'], ['Video ended','انتهى الفيديو','Muuqaalku wuu dhammaaday'],
     ['Volume muted','الصوت مكتوم','Codku waa aamusan yahay'],
     ['Could not write the project folder:','تعذر كتابة مجلد المشروع:','Lama qori karo galka mashruuca:'],
@@ -38,7 +76,7 @@ window.MarkerNoteI18n = (() => {
     ['Add marker','إضافة علامة','Ku dar calaamad'], ['Edit marker','تعديل العلامة','Wax ka beddel calaamadda'], ['Title (optional)','العنوان (اختياري)','Cinwaan (ikhtiyaari)'], ['Note','ملاحظة','Qoraal'], ['Marker color','لون العلامة','Midabka calaamadda'], ['Marker type','نوع العلامة','Nooca calaamadda'], ['Green','أخضر','Cagaar'], ['Red','أحمر','Cas'], ['Purple','بنفسجي','Buluug-guduud'], ['Orange','برتقالي','Oranji'], ['Yellow','أصفر','Jaalle'], ['White','أبيض','Caddaan'], ['Blue','أزرق','Buluug'], ['Cyan','سماوي','Buluug khafiif'], ['Comment','تعليق','Faallo'], ['Chapter','فصل','Cutub'], ['Segmentation','تجزئة','Qaybin'], ['Web Link','رابط ويب','Xiriir web'],
     ['Enter saves · Shift+Enter new line · Esc cancels','Enter للحفظ · Shift+Enter لسطر جديد · Esc للإلغاء','Enter kaydi · Shift+Enter sadar cusub · Esc jooji'], ['Cancel','إلغاء','Jooji'], ['Save marker','حفظ العلامة','Kaydi calaamadda'],
     ['CSV → Markerbox paste','CSV ← لصق Markerbox','CSV → ku dheji Markerbox'], ['CSV → Markerbox paste…','CSV ← لصق Markerbox…','CSV → ku dheji Markerbox…'], ['Choose CSV file','اختيار ملف CSV','Dooro fayl CSV'], ['Convert','تحويل','Beddel'], ['CSV text (or paste it here)','نص CSV (أو الصقه هنا)','Qoraalka CSV (ama halkan ku dheji)'], ['Markerbox paste output','نص اللصق في Markerbox','Qoraalka lagu dhejinayo Markerbox'], ['Then paste into Markerbox\'s text area in Premiere Pro.','ثم الصق النص في Markerbox داخل Premiere Pro.','Kadib ku dheji qaybta qoraalka Markerbox ee Premiere Pro.'],
-    ["Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, duration, color, type, name, comment.",'استورد ملف CSV من MarkerNote لتحويله إلى نص مفصول بعلامات تبويب للصق في Markerbox على Mac: الوقت والمدة واللون والنوع والاسم والتعليق.','Soo geli CSV laga dhoofiyey MarkerNote si loogu beddelo qoraalka Markerbox ee Mac: waqti, muddo, midab, nooc, magac iyo faallo.'],
+    ["Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, end time, color, type, name, comment.",'استورد ملف CSV من MarkerNote لتحويله إلى نص مفصول بعلامات تبويب للصق في Markerbox على Mac: الوقت والمدة واللون والنوع والاسم والتعليق.','Soo geli CSV laga dhoofiyey MarkerNote si loogu beddelo qoraalka Markerbox ee Mac: waqti, muddo, midab, nooc, magac iyo faallo.'],
     ['Close','إغلاق','Xir'], ['Markers','العلامات','Calaamadaha'], ['+ Add','+ إضافة','+ Ku dar'], ['Clear','مسح','Tirtir dhammaan'], ['Export','تصدير','Dhoofi'], ['Copy for Markerbox','نسخ لـ Markerbox','U koobbi Markerbox'], ['Import JSON','استيراد JSON','Soo geli JSON'], ['JSON backup','نسخة JSON احتياطية','Kayd JSON'], ['Premiere CSV — for Markerbox re-import','Premiere CSV — لإعادة الاستيراد في Markerbox','Premiere CSV — dib ugu soo geli Markerbox'], ['import.csv — re-import, error-3 fix','import.csv — إعادة استيراد، حل الخطأ 3','import.csv — dib u soo gelin, xal khaladka 3'], ['Markerbox paste file (.tsv)','ملف لصق Markerbox (.tsv)','Faylka dhejinta Markerbox (.tsv)'],
     ['Fastest route:','الطريقة الأسرع:','Habka ugu dhaqsaha badan:'], [', then paste into Markerbox’s text area in Premiere Pro.','، ثم الصق في حقل Markerbox في Premiere Pro.',' kadibna ku dheji qaybta qoraalka Markerbox ee Premiere Pro.'],
     ['Browser storage only','التخزين في المتصفح فقط','Kaydka biraawsarka oo keliya'], ['Saving to output/','الحفظ في output/','Waxaa lagu kaydinayaa output/'], ['Saving to Documents/MarkerNote/output','الحفظ في Documents/MarkerNote/output','Waxaa lagu kaydinayaa Documents/MarkerNote/output'],
@@ -51,8 +89,8 @@ window.MarkerNoteI18n = (() => {
     so: 'Muuqaal kasta wuxuu leeyahay mashruuc kaydiya calaamadaha iyo dejimaha. Fur mashruuca si aad muuqaalka u soo celiso, ama dooro Dib u xidh haddii la raray. Faylka muuqaalka lama koobbiyeeyo.'
   };
   const help = {
-    ar: '<summary>اختصارات ومساعدة تصدير Markerbox</summary><h4>أثناء المشاهدة</h4><p>M لإضافة ملاحظة، Space أو K للتشغيل والإيقاف، J وL للقفز، واضغط مطولاً على السهمين الأيسر والأيمن لمواصلة القفز. السهمان لأعلى ولأسفل للصوت (5٪، أو 1٪ مع Shift). استخدم [ و] للسرعة والفاصلة والنقطة للتنقل إطاراً. F لملء الشاشة.</p><h4>المشاريع والتصدير</h4><p>تُحفظ العلامات والإعدادات تلقائياً. افتح المشاريع لاستعادة الفيديو أو إعادة ربطه. انقر العلامة للانتقال إليها وانقر مرتين لتعديلها.</p><p>اضبط معدل الإطارات والرمز الزمني لبداية التسلسل، ثم استخدم «نسخ لـ Markerbox» والصق في لوحة Markerbox داخل Premiere. يمكن أيضاً تصدير CSV أو نسخة JSON احتياطية. على Mac يُنصح بالنسخ واللصق إذا فشلت إعادة استيراد CSV؛ لإصلاح الخطأ 3 فعّل SETTINGS_MAC_ERROR3 في Markerbox واستخدم import.csv.</p>',
-    so: '<summary>Furayaasha iyo caawinta dhoofinta Markerbox</summary><h4>Inta la daawanayo</h4><p>M ku dar qoraal, Space ama K daar/jooji, J iyo L bood, hay fallaadhaha bidix iyo midig si aad u sii booddo. Fallaadhaha sare iyo hoose waxay beddelaan codka (5%, ama 1% marka Shift la hayo). [ iyo ] xawaaraha beddel, hakad iyo dhibicna hal fareem u gudub. F shaashad buuxda.</p><h4>Mashaariicda iyo dhoofinta</h4><p>Calaamadaha iyo dejimaha si toos ah ayaa loo kaydiyaa. Fur mashaariicda si aad muuqaalka u soo celiso ama dib ugu xidho. Guji calaamad si aad ugu booddo; laba jeer guji si aad u beddesho.</p><p>Deji fps-ka iyo waqtiga bilowga taxanaha, kadib dooro “U koobbi Markerbox” oo ku dheji Markerbox ee Premiere. Waxaad sidoo kale dhoofin kartaa CSV ama kayd JSON. Mac, isticmaal koobbi iyo dheji haddii CSV soo gelintiisu fashilanto; khaladka 3, daar SETTINGS_MAC_ERROR3 ee Markerbox oo isticmaal import.csv.</p>'
+    ar: '<summary>اختصارات ومساعدة تصدير Markerbox</summary><h4>أثناء المشاهدة</h4><p>M لإضافة ملاحظة، A لرسم ملاحظة على إطار، B لتحديد البداية وN لتحديد النهاية وإضافة ملاحظة للنطاق، Space أو K للتشغيل والإيقاف، J وL للقفز، يحرّك السهمان الأيسر والأيمن إطاراً واحداً عند الإيقاف المؤقت، ويقفزان أثناء التشغيل (ثانية واحدة مع Shift). اضغط مطولاً للتكرار. السهمان لأعلى ولأسفل للصوت (5٪، أو 1٪ مع Shift). استخدم [ و] للسرعة والفاصلة والنقطة للتنقل إطاراً. F لملء الشاشة.</p><h4>المشاريع والتصدير</h4><p>تُحفظ العلامات والإعدادات تلقائياً. افتح المشاريع لاستعادة الفيديو أو إعادة ربطه. انقر العلامة للانتقال إليها وانقر مرتين لتعديلها.</p><p>اضبط معدل الإطارات والرمز الزمني لبداية التسلسل، ثم استخدم «نسخ لـ Markerbox» والصق في لوحة Markerbox داخل Premiere. يمكن أيضاً تصدير CSV أو نسخة JSON احتياطية. على Mac يُنصح بالنسخ واللصق إذا فشلت إعادة استيراد CSV؛ لإصلاح الخطأ 3 فعّل SETTINGS_MAC_ERROR3 في Markerbox واستخدم import.csv.</p>',
+    so: '<summary>Furayaasha iyo caawinta dhoofinta Markerbox</summary><h4>Inta la daawanayo</h4><p>M ku dar qoraal, A sawir fareem, B deji bilowga N-na dhammaadka xadka oo qoraal ku dar, Space ama K daar/jooji, J iyo L bood, fallaadhaha bidix iyo midig waxay dhaqaajiyaan hal fareem marka la hakiyo, waxayna boodaan marka la ciyaarayo (Shift waa hal ilbiriqsi). Hay si aad u sii waddo. Fallaadhaha sare iyo hoose waxay beddelaan codka (5%, ama 1% marka Shift la hayo). [ iyo ] xawaaraha beddel, hakad iyo dhibicna hal fareem u gudub. F shaashad buuxda.</p><h4>Mashaariicda iyo dhoofinta</h4><p>Calaamadaha iyo dejimaha si toos ah ayaa loo kaydiyaa. Fur mashaariicda si aad muuqaalka u soo celiso ama dib ugu xidho. Guji calaamad si aad ugu booddo; laba jeer guji si aad u beddesho.</p><p>Deji fps-ka iyo waqtiga bilowga taxanaha, kadib dooro “U koobbi Markerbox” oo ku dheji Markerbox ee Premiere. Waxaad sidoo kale dhoofin kartaa CSV ama kayd JSON. Mac, isticmaal koobbi iyo dheji haddii CSV soo gelintiisu fashilanto; khaladka 3, daar SETTINGS_MAC_ERROR3 ee Markerbox oo isticmaal import.csv.</p>'
   };
   let language = 'en';
   const nodes = [], attrs = [];

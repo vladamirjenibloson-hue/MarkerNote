@@ -315,6 +315,9 @@
     cursor: pointer;
   }
   .tick:hover { height: 12px; top: 0; filter: brightness(1.25); }
+  .tick.range { transform: none; min-width: 4px; opacity: .85; }
+  .range-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
+  #rangeStatus { color: var(--muted); font-size: 12px; }
   .button-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .button-row .sep { width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
   #rate { width: 84px; padding: 6px 7px; }
@@ -426,11 +429,67 @@
   }
   .modal {
     width: min(520px, 100%);
+    max-height: calc(100vh - 36px);
+    overflow: auto;
     background: var(--panel);
     border: 1px solid #394359;
     border-radius: 14px;
     padding: 18px;
     box-shadow: 0 22px 70px rgba(0,0,0,.55);
+  }
+  #markerModal { resize: both; min-width: min(320px, calc(100vw - 36px)); min-height: min(240px, calc(100vh - 36px)); max-width: calc(100vw - 36px); container: markerDialog / inline-size; }
+  .marker-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .modal-resize-controls { display: flex; gap: 5px; }
+  .modal-resize-controls button { padding: 3px 8px; }
+  .annotation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .annotation-tools label, .annotation-toolbar-title { color: var(--muted); font-size: 12px; }
+  .annotation-toolbar-title { font-weight: 650; color: var(--text); margin-right: auto; }
+  .annotation-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+  #annotationColor { width: 30px; height: 28px; padding: 2px; cursor: pointer; }
+  .annotation-tool { width: 34px; height: 32px; padding: 5px; display: inline-flex; align-items: center; justify-content: center; }
+  .annotation-tool svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .annotation-tool[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .annotation-color-menu { position: relative; border: 0; padding: 0; }
+  .annotation-color-menu summary { cursor: pointer; list-style: none; width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; }
+  .annotation-color-menu summary::-webkit-details-marker { display: none; }
+  .current-color { width: 17px; height: 17px; border-radius: 50%; border: 1px solid #888; background: #ff3535; }
+  .annotation-color-popover { position: absolute; z-index: 10; top: 36px; left: 0; width: 170px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 8px 24px #0008; }
+  .annotation-color-popover label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .resize-hint { font-size: 11px; }
+  .annotation-stage { overflow: hidden; display: flex; align-items: center; justify-content: center; background: #11141b; border: 1px solid var(--line); border-top: 0; padding: 12px; min-height: 160px; }
+  #annotationCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 61vh; background: #161616; touch-action: none; cursor: crosshair; transform-origin: center; }
+  #annotationCanvas.pan-tool { cursor: grab; }
+  #annotationCanvas.panning { cursor: grabbing; }
+  .annotation-zoom { display: inline-flex; align-items: center; gap: 4px; }
+  .annotation-zoom button { min-width: 30px; padding: 4px 7px; }
+  .annotation-zoom output { min-width: 42px; text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .annotation-hint { margin: 8px 0 0; }
+  .annotation-palette { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .annotation-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line); border-radius: 50%; }
+  .annotation-swatch:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .annotation-layers { margin-bottom: 14px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .annotation-layers h4 { margin: 0 0 8px; }
+  .layer-list { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
+  .layer-row { display: flex; gap: 5px; align-items: center; }
+  .layer-row button:first-child { text-align: start; flex: 1; min-width: 0; }
+  .layer-row button[aria-pressed="true"] { border-color: var(--accent2); }
+  .layer-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .layer-edit input[type=text], .layer-edit textarea { width: 100%; min-width: 0; }
+
+  #annotationSection { min-width: 0; }
+  #markerModal.annotation-mode { width: min(1320px, 96vw); }
+  #markerModal.annotation-mode .marker-modal-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 20px; align-items: start; }
+  #markerModal.annotation-mode .marker-fields { padding: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+  #markerModal.annotation-mode .marker-fields .row { flex-direction: column; gap: 0; }
+  #markerModal.annotation-mode #mNote { min-height: 120px; }
+  @container markerDialog (max-width: 800px) {
+    #markerModal.annotation-mode .marker-modal-content { grid-template-columns: 1fr; }
+    #markerModal.annotation-mode .marker-fields .row { flex-direction: row; gap: 10px; }
+  }
+  @media (max-width: 820px) {
+    #markerModal.annotation-mode .marker-modal-content { grid-template-columns: 1fr; }
+    #annotationCanvas { max-height: 50vh; }
+    #markerModal.annotation-mode .marker-fields .row { flex-direction: row; gap: 10px; }
   }
   .modal h3 { margin: 0 0 3px; font-size: 16px; }
   .modal .sub { color: var(--accent2); font-size: 12px; margin-bottom: 13px; }
@@ -541,7 +600,7 @@
 <main>
   <section class="player" id="player">
     <div class="video-wrap" id="videoWrap">
-      <video id="video" playsinline preload="metadata"></video>
+      <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
       <div id="playbackOverlay" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"><span id="playbackOverlayIcon" aria-hidden="true"></span><span id="playbackOverlayText"></span></div>
       <div id="emptyState">
         <div class="big">🎬</div>
@@ -580,11 +639,18 @@
         <button id="fasterBtn" title="Faster (])">+ speed</button>
         <span class="sep"></span>
         <button id="addBtn" class="primary" title="Pause and add a note at this frame (M)">● Add note (M)</button>
+        <button id="annotateBtn" title="Add annotated marker (A)">✎ Annotate (A)</button>
         <span class="spacer"></span>
         <button id="muteBtn" title="Mute">🔊</button>
         <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume">
         <span id="volumeLabel">100%</span>
         <button id="fullBtn" title="Fullscreen (F)">⛶</button>
+      </div>
+      <div class="range-controls">
+        <button id="rangeStartBtn" title="Set range start (B)">Set start (B)</button>
+        <button id="rangeEndBtn" title="Set range end and add a note (N)">Set end (N)</button>
+        <button id="rangeClearBtn" class="hidden">Clear range start</button>
+        <span id="rangeStatus" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -625,40 +691,77 @@
       <span class="hint">Match the fps of your Premiere sequence.</span>
     </div>
     <div id="modalBackdrop" class="modal-backdrop hidden">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <h3 id="modalTitle">Add marker</h3>
-    <div class="sub mono" id="modalTc">00:00:00:00</div>
-    <label class="field">Title (optional)
-      <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
-    </label>
-    <label class="field">Note
-      <textarea id="mNote" placeholder="What happens here? What needs fixing?"></textarea>
-    </label>
-    <div class="row">
-      <label class="field">Marker color
-        <select id="mColor">
-          <option value="0">Green</option>
-          <option value="1">Red</option>
-          <option value="2">Purple</option>
-          <option value="3">Orange</option>
-          <option value="4" selected>Yellow</option>
-          <option value="5">White</option>
-          <option value="6">Blue</option>
-          <option value="7">Cyan</option>
-        </select>
-      </label>
-      <label class="field">Marker type
-        <select id="mType">
-          <option value="Comment">Comment</option>
-          <option value="Chapter">Chapter</option>
-          <option value="Segmentation">Segmentation</option>
-          <option value="Web Link">Web Link</option>
-        </select>
-      </label>
+  <div class="modal" id="markerModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="marker-modal-heading">
+      <div><h3 id="modalTitle">Add marker</h3><div class="sub mono" id="modalTc">00:00:00:00</div></div><div class="modal-resize-controls"><button id="modalSmaller" type="button" aria-label="Make dialog smaller" title="Make dialog smaller">−</button><button id="modalLarger" type="button" aria-label="Make dialog larger" title="Make dialog larger">+</button></div>
     </div>
-    <label class="check"><input id="mResume" type="checkbox" checked> Resume playback after saving</label>
+    <div class="marker-modal-content">
+      <div id="annotationSection" class="hidden">
+        <div class="annotation-toolbar">
+          <div class="annotation-toolbar-title">Frame annotation</div>
+          <div class="annotation-tools">
+            <select id="annotationTool" hidden aria-hidden="true"><option value="arrow">Arrow</option><option value="line">Line</option><option value="box">Box</option><option value="ellipse">Ellipse</option><option value="pen">Pen</option><option value="highlight">Highlighter</option><option value="text">Text</option><option value="number">Number</option><option value="move">Move selected layer</option><option value="pan">Hand tool</option></select>
+            <button type="button" class="annotation-tool" data-tool="pan" aria-label="Hand tool" title="Hand tool" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 5-3 8-7 8h-1c-2 0-3-1-4-3l-3-5c-1-2 1-3 2-2l2 2"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="move" aria-label="Move selected layer" title="Move selected layer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="arrow" aria-label="Arrow" title="Arrow" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20L20 3M11 3h9v9"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="line" aria-label="Line" title="Line" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="box" aria-label="Box" title="Box" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="ellipse" aria-label="Ellipse" title="Ellipse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="pen" aria-label="Pen" title="Pen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L17 4l3 3L8 19zM14 7l3 3"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="highlight" aria-label="Highlighter" title="Highlighter" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l2-5L16 4l4 4L10 18zM3 21h12"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="text" aria-label="Text" title="Text" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
+            <button type="button" class="annotation-tool" data-tool="number" aria-label="Number" title="Number" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l2-2v10M10 17h5"/></svg></button>
+            <details class="annotation-color-menu"><summary title="Drawing colors" aria-label="Drawing colors"><span id="currentAnnotationColor" class="current-color"></span></summary>
+              <div class="annotation-color-popover"><div class="annotation-palette" aria-label="Standard colors">
+              <button type="button" class="annotation-swatch" data-color="#ff3535" style="background:#ff3535" aria-label="Red" title="Red"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffb800" style="background:#ffb800" aria-label="Orange" title="Orange"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffe600" style="background:#ffe600" aria-label="Yellow" title="Yellow"></button>
+              <button type="button" class="annotation-swatch" data-color="#30c466" style="background:#30c466" aria-label="Green" title="Green"></button>
+              <button type="button" class="annotation-swatch" data-color="#3598ff" style="background:#3598ff" aria-label="Blue" title="Blue"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffffff" style="background:#fff" aria-label="White" title="White"></button>
+              <button type="button" class="annotation-swatch" data-color="#000000" style="background:#000" aria-label="Black" title="Black"></button>
+              </div><label for="annotationColor">Custom color <input id="annotationColor" type="color" value="#ff3535"></label></div>
+            </details>
+            <div class="annotation-zoom"><button id="annotationZoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button><output id="annotationZoomLevel" aria-live="polite">100%</output><button id="annotationZoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button><button id="annotationZoomFit" type="button" aria-label="Fit image" title="Fit image">Fit</button></div>
+            <button id="annotationUndo" class="annotation-tool" type="button" aria-label="Undo drawing" title="Undo drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 5 5"/></svg></button>
+          </div>
+        </div>
+        <div class="annotation-stage"><canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas></div>
+        <p class="hint annotation-hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
+      </div>
+      <div class="marker-fields">
+        <div id="annotationLayers" class="annotation-layers hidden"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
+          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" dir="auto" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" dir="auto" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
+        </div>
+        <div class="row">
+          <label class="field">Start timecode
+            <input id="mStart" class="mono" type="text" spellcheck="false">
+          </label>
+          <label class="field">End timecode (optional)
+            <input id="mEnd" class="mono" type="text" spellcheck="false" placeholder="Point marker">
+          </label>
+        </div>
+        <label class="field">Title (optional)
+          <input id="mTitle" dir="auto" type="text" maxlength="160" placeholder="Short marker name">
+        </label>
+        <label class="field">Note
+          <textarea id="mNote" dir="auto" placeholder="What happens here? What needs fixing?"></textarea>
+        </label>
+        <div class="row">
+          <label class="field">Marker color
+            <select id="mColor">
+              <option value="0">Green</option><option value="1">Red</option><option value="2">Purple</option><option value="3">Orange</option><option value="4" selected>Yellow</option><option value="5">White</option><option value="6">Blue</option><option value="7">Cyan</option>
+            </select>
+          </label>
+          <label class="field">Marker type
+            <select id="mType"><option value="Comment">Comment</option><option value="Chapter">Chapter</option><option value="Segmentation">Segmentation</option><option value="Web Link">Web Link</option></select>
+          </label>
+        </div>
+        <label class="check"><input id="mResume" type="checkbox" checked> Resume playback after saving</label>
+      </div>
+    </div>
     <div class="modal-actions">
-      <span class="hint">Enter saves · Shift+Enter new line · Esc cancels</span>
+      <span class="hint">Enter saves · Shift+Enter new line · Esc cancels</span><span class="hint resize-hint">Drag the corner to resize</span>
       <div class="spacer"></div>
       <button id="cancelMarker">Cancel</button>
       <button id="saveMarker" class="primary">Save marker</button>
@@ -669,7 +772,7 @@
 <div id="converterBackdrop" class="modal-backdrop hidden">
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="converterTitle">
     <h3 id="converterTitle">CSV → Markerbox paste</h3>
-    <p class="sub">Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, duration, color, type, name, comment.</p>
+    <p class="sub">Import a CSV exported by MarkerNote (Premiere CSV, TSV, comma CSV, UTF-8 or UTF-16) and convert it into the tab-separated order for Markerbox's Mac text area: time, end time, color, type, name, comment.</p>
     <div class="converter-row">
       <button id="csvPickBtn">Choose CSV file</button>
       <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hidden">
@@ -727,6 +830,7 @@
           <option value="premiere">Premiere CSV — for Markerbox re-import</option>
           <option value="importcsv">import.csv — re-import, error-3 fix</option>
           <option value="tsv">Markerbox paste file (.tsv)</option>
+          <option value="package">Premiere review package (.zip)</option>
           <option value="json">JSON backup</option>
         </select>
         <button id="exportBtn">Export</button>
@@ -748,9 +852,11 @@
       <p class="hint">These keys work even after clicking a button, the speed menu or a slider, so <kbd>Space</kbd> always plays.</p>
       <div class="shortcut-grid">
         <span><kbd>M</kbd></span><span>Pause and add a note at this frame</span>
+        <span><kbd>A</kbd></span><span>Capture and annotate the current frame</span>
+        <span><kbd>B</kbd> / <kbd>N</kbd></span><span>Set range start / end and add a note</span>
         <span><kbd>Space</kbd> / <kbd>K</kbd></span><span>Play / pause (single-click the video too)</span>
         <span><kbd>J</kbd> / <kbd>L</kbd></span><span>Back / forward by the seek jump (3 s by default)</span>
-        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Back / forward by the seek jump; hold to keep seeking (1 s with Shift)</span>
+        <span><kbd>←</kbd> / <kbd>→</kbd></span><span>Left / right: step one frame when paused; seek while playing (Shift = 1 s)</span>
         <span><kbd>,</kbd> / <kbd>.</kbd></span><span>Step one frame back / forward</span>
         <span><kbd>↓</kbd> / <kbd>↑</kbd></span><span>Lower / raise volume (5%; 1% with Shift)</span>
         <span><kbd>[</kbd> / <kbd>]</kbd></span><span>Slower / faster</span>
@@ -769,7 +875,7 @@
       <h4>Convert an existing CSV for Markerbox on Mac</h4>
       <p>Click <strong>CSV → Markerbox paste…</strong> to import a CSV made by MarkerNote, convert it to Markerbox's text-area format, then click <strong>Copy for Markerbox</strong> and paste it into Markerbox on your Mac. It reads our Premiere CSV, TSV, comma CSV, UTF-8 and UTF-16 files.</p>
       <h4>Into Premiere Pro with Markerbox</h4>
-      <p><strong>Option A — paste (recommended).</strong> Set the fps above to your sequence fps. Click <em>Copy for Markerbox</em>. In Premiere, open the Markerbox panel, paste into its text area and run the import. Columns are sent in Markerbox’s documented order: time, duration, color, type, name, comment.</p>
+      <p><strong>Option A — paste (recommended).</strong> Set the fps above to your sequence fps. Click <em>Copy for Markerbox</em>. In Premiere, open the Markerbox panel, paste into its text area and run the import. Columns are sent in Markerbox’s documented order: time, end time, color, type, name, comment.</p>
       <p><strong>Option B — CSV.</strong> Export <em>Premiere CSV — for Markerbox re-import</em>, then in Markerbox click <em>Re-import Adobe Premiere Pro markers</em>. The file mimics Premiere’s own marker export (tab-separated, UTF-16LE with BOM). The <em>.tsv</em> and <em>JSON</em> exports are not for re-import.</p>
       <p><strong>Mac caveat:</strong> Markerbox’s own development notes say that, due to Premiere’s encoding, re-importing Premiere markers may not work on a Mac. If re-import fails even after the error-3 steps below, use <strong>Option A (copy/paste)</strong> — it is the reliable route. To tell whether the problem is your file or Markerbox, export a marker from Premiere itself (File → Export → Markers) and try re-importing that native file: if the native file also fails, the issue is Markerbox/Premiere on your Mac, not MarkerNote.</p>
       <p><strong>Seeing “cannot read the file (error code 3)”?</strong> This is a known Markerbox/macOS file-picker issue, not a bad export. You have two easy options:</p>
@@ -780,6 +886,7 @@
   </aside>
 </main>
 
+<script src="vendor/fflate.js"></script>
 <script src="i18n.js"></script>
 <script>
 (() => {
@@ -876,6 +983,7 @@
     if (drop) {
       const dropFrames = nominal === 60 ? 4 : 2;
       const totalMinutes = h * 60 + m;
+      if (m % 10 !== 0 && s === 0 && f < dropFrames) return null;
       frames -= dropFrames * (totalMinutes - Math.floor(totalMinutes / 10));
     }
     return frames;
@@ -934,6 +1042,13 @@
   let dialogMode = "new";
   let editingId = null;
   let dialogTime = 0;
+  let pendingRangeStart = null;
+  let dialogFromRange = false;
+  let annotationBase = null;
+  let annotationStrokes = [];
+  let annotationDrawing = null;
+  const markerDialogSizes = { normal: null, annotation: null };
+  let annotationSelected = -1, annotationMove = null, annotationLegacy = false;
   let wasPlaying = false;
   let toastTimer = null;
 
@@ -954,15 +1069,9 @@
   function markerFields(m, index) {
     const title = (m.title || "").trim();
     const note = (m.note || "").trim();
-    if (title) return { name: title, description: note };
-    if (!note) return { name: "Marker " + (index + 1), description: "" };
-    const lines = note.split("\n");
-    const first = lines[0].trim();
-    const rest = lines.slice(1).join("\n").trim();
-    return {
-      name: first.length > 70 ? first.slice(0, 69) + "…" : first,
-      description: first.length > 70 ? note : rest
-    };
+    const layerNotes = m.annotationData && Array.isArray(m.annotationData.layers) ? m.annotationData.layers.map((layer, i) => layer && typeof layer.note === "string" && layer.note.trim() ? (i + 1) + ". " + layer.note.trim() : "").filter(Boolean).join("\n") : "";
+    const appendLayers = description => [description, layerNotes].filter(Boolean).join("\n\n");
+    return { name: title || "Marker " + (index + 1), description: appendLayers(note) };
   }
 
   function markerName(m, index) {
@@ -978,6 +1087,7 @@
     const info = fpsInfo();
     const parsed = tcToFrames(state.startTC, info.nominal, info.drop);
     offsetFrames = parsed == null ? 0 : parsed;
+    updateRangeStatus();
   }
 
   function hash(str) {
@@ -1528,6 +1638,8 @@
   }
 
   function applyProject(project) {
+    pendingRangeStart = null;
+    updateRangeStatus();
     state.projectId = project.id;
     state.projectName = project.name || defaultProjectName(project.videoName);
     state.videoName = project.videoName || "";
@@ -1654,6 +1766,9 @@
     return {
       id: String(m.id || uid()),
       time: +m.time,
+      endTime: m.endTime != null && Number.isFinite(+m.endTime) && +m.endTime > +m.time ? +m.endTime : null,
+      annotation: !m.endTime && typeof m.annotation === "string" && /^data:image\/png;base64,/.test(m.annotation) ? m.annotation : null,
+      annotationData: !m.endTime && m.annotationData && typeof m.annotationData.base === "string" && /^data:image\/png;base64,/.test(m.annotationData.base) && Array.isArray(m.annotationData.layers) ? m.annotationData : null,
       title: String(m.title || ""),
       note: String(m.note || ""),
       color: clamp(+m.color || 0, 0, 7),
@@ -1792,21 +1907,120 @@
 
   function stepFrame(direction) {
     if (!video.src) return;
-    video.pause();
+    if (!video.paused) video.pause();
     const step = 1 / fpsInfo().actual;
     video.currentTime = clamp(video.currentTime + direction * step, 0, duration());
     updateTimeUI();
+    savePlayhead();
+    showPlaybackOverlay(direction < 0 ? "◀" : "▶", t("Frame") + " " + tcAt(video.currentTime));
   }
 
-  function openMarkerDialog(marker) {
+  function updateRangeStatus() {
+    $("#rangeClearBtn").classList.toggle("hidden", pendingRangeStart == null);
+    $("#rangeStatus").textContent = pendingRangeStart == null ? t("No range start set") : t("Range start:") + " " + tcAt(pendingRangeStart);
+  }
+
+  function setRangeStart() {
+    if (!video.src) return toast("Open a video first");
+    if (video.readyState < 1) return toast("Wait for the video to load");
+    pendingRangeStart = video.currentTime;
+    updateRangeStatus();
+  }
+
+  function setRangeEnd() {
+    if (!video.src) return toast("Open a video first");
+    if (video.readyState < 1) return toast("Wait for the video to load");
+    if (pendingRangeStart == null) return toast("Set a range start first");
+    if (Math.round(video.currentTime * fpsInfo().actual) <= Math.round(pendingRangeStart * fpsInfo().actual)) {
+      return toast("Range end must be at least one frame after the start");
+    }
+    openMarkerDialog(null, { start: pendingRangeStart, end: video.currentTime });
+  }
+
+  // Let the browser's Unicode bidi algorithm choose the base direction of drawing text.
+  const annotationDirectionCache = new Map();
+  function annotationTextDirection(text) {
+    if (annotationDirectionCache.has(text)) return annotationDirectionCache.get(text);
+    const probe = document.createElement("span"); probe.dir = "auto"; probe.textContent = text;
+    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none"; document.body.appendChild(probe);
+    const direction = window.getComputedStyle(probe).direction || "ltr"; probe.remove();
+    if (annotationDirectionCache.size >= 300) annotationDirectionCache.clear();
+    annotationDirectionCache.set(text, direction); return direction;
+  }
+  function paintAnnotation() {
+    const canvas = $("#annotationCanvas"), ctx = canvas.getContext("2d");
+    if (!annotationBase || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(annotationBase, 0, 0, canvas.width, canvas.height);
+    const strokes = annotationStrokes.concat(annotationDrawing ? [annotationDrawing] : []);
+    for (const [strokeIndex, stroke] of strokes.entries()) {
+      if (!stroke.points || !stroke.points.length) continue;
+      const first = stroke.points[0], last = stroke.points[stroke.points.length - 1];
+      ctx.save(); ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
+      ctx.lineWidth = Math.max(3, canvas.width / 250); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (stroke.tool === "highlight") { ctx.globalAlpha = .35; ctx.lineWidth *= 5; }
+      ctx.beginPath();
+      if (stroke.tool === "box") ctx.rect(first.x, first.y, last.x - first.x, last.y - first.y);
+      else if (stroke.tool === "ellipse") ctx.ellipse((first.x + last.x) / 2, (first.y + last.y) / 2, Math.abs(last.x - first.x) / 2, Math.abs(last.y - first.y) / 2, 0, 0, 2 * Math.PI);
+      else if (stroke.tool === "text" || stroke.tool === "number") {
+        ctx.font = "bold " + Math.max(18, Math.round(canvas.width / 35)) + "px sans-serif";
+        ctx.direction = annotationTextDirection(stroke.text || "");
+        if (stroke.tool === "number") { ctx.arc(first.x, first.y, Math.max(14, canvas.width / 55), 0, 2 * Math.PI); ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; }
+        ctx.fillText(stroke.text || "", first.x, first.y);
+      } else { ctx.moveTo(first.x, first.y); if (stroke.tool === "pen" || stroke.tool === "highlight") stroke.points.forEach(p => ctx.lineTo(p.x, p.y)); else ctx.lineTo(last.x, last.y); }
+      if (stroke.tool !== "text" && stroke.tool !== "number") ctx.stroke();
+      if (stroke.tool === "arrow" && (first.x !== last.x || first.y !== last.y)) {
+        const angle = Math.atan2(last.y - first.y, last.x - first.x), size = Math.max(15, canvas.width / 45);
+        ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - size * Math.cos(angle - .5), last.y - size * Math.sin(angle - .5)); ctx.lineTo(last.x - size * Math.cos(angle + .5), last.y - size * Math.sin(angle + .5)); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      // Draw a matching numbered badge for every layer, including previews.
+      const r = Math.max(12, canvas.width / 65), bx = Math.max(r, Math.min(canvas.width - r, first.x + r)), by = Math.max(r, Math.min(canvas.height - r, first.y - r));
+      ctx.save(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fillStyle = "#1a2332"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, r / 9); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(r * 1.15) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(strokeIndex + 1), bx, by); ctx.restore();
+    }
+  }
+  function renderAnnotationLayers() {
+    const list = $("#layerList"); list.textContent = "";
+    $("#layerEmpty").classList.toggle("hidden", annotationStrokes.length > 0);
+    $("#layerLegacy").classList.toggle("hidden", !annotationLegacy);
+    $("#layerEdit").classList.toggle("hidden", annotationSelected < 0 || !annotationStrokes[annotationSelected]);
+    annotationStrokes.forEach((layer, i) => {
+      const row = document.createElement("div"), button = document.createElement("button"); row.className = "layer-row"; button.type = "button";
+      button.textContent = (i + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
+      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.note || ""; $("#layerLabel").value = layer.text || ""; const hasLabel = layer.tool === "text" || layer.tool === "number"; $("#layerLabel").classList.toggle("hidden", !hasLabel); $("#layerLabelTitle").classList.toggle("hidden", !hasLabel); setAnnotationTool("move"); renderAnnotationLayers(); });
+      row.appendChild(button); list.appendChild(row);
+    });
+  }
+
+  function captureAnnotation() {
+    if (!video.src) return toast("Open a video first");
+    if (video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return toast("Wait for the video frame to load");
+    const playing = !video.paused;
+    video.pause();
+    try {
+      const canvas = document.createElement("canvas"), scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      // Verify that this frame can be exported before opening the editor.
+      canvas.toDataURL("image/png");
+      openMarkerDialog(null, null, canvas);
+      wasPlaying = playing;
+    } catch (e) { if (playing) video.play().catch(() => {}); toast("Could not capture this video frame"); }
+  }
+
+  function openMarkerDialog(marker, range, snapshot) {
     if (!video.src) return toast("Open a video first");
     if (video.readyState < 1) return toast("Wait for the video to load");
     dialogMode = marker ? "edit" : "new";
     editingId = marker ? marker.id : null;
+    dialogFromRange = !!range;
+    annotationBase = snapshot || null; annotationStrokes = []; annotationDrawing = null; annotationSelected = -1; annotationMove = null; resetAnnotationView(); annotationLegacy = !!(marker && marker.annotation && (!marker.annotationData || marker.annotationData.legacy));
+    if (marker && marker.annotationData) annotationStrokes = JSON.parse(JSON.stringify(marker.annotationData.layers));
+    renderAnnotationLayers();
     if (!marker) {
       wasPlaying = !video.paused;
       video.pause();
-      dialogTime = video.currentTime;
+      dialogTime = range ? range.start : video.currentTime;
       mTitle.value = "";
       mNote.value = "";
       mColor.value = "4";
@@ -1821,7 +2035,28 @@
       mType.value = marker.type;
       $("#modalTitle").textContent = t("Edit marker");
     }
-    $("#modalTc").textContent = tcAt(dialogTime) + "  ·  " + dialogTime.toFixed(3) + " s";
+    const endTime = range ? range.end : marker && marker.endTime;
+    const annotationSection = $("#annotationSection");
+    const annotated = !!snapshot || !!(marker && marker.annotation);
+    annotationSection.classList.toggle("hidden", !annotated);
+    $("#annotationLayers").classList.toggle("hidden", !annotated);
+    const markerModal = $("#markerModal"), size = markerDialogSizes[annotated ? "annotation" : "normal"];
+    markerModal.classList.toggle("annotation-mode", annotated);
+    markerModal.style.width = size ? size.width : ""; markerModal.style.height = size ? size.height : "";
+    if (annotated) $("#modalTitle").textContent = t(marker ? "Edit annotated marker" : "Add annotated marker");
+    $("#mStart").disabled = !!snapshot || !!(marker && marker.annotation);
+    $("#mEnd").disabled = !!snapshot || !!(marker && marker.annotation);
+    if (snapshot) {
+      const canvas = $("#annotationCanvas"); canvas.width = snapshot.width; canvas.height = snapshot.height; paintAnnotation();
+    } else if (marker && marker.annotation) {
+      const image = new Image();
+      image.onload = () => { if (!modalBackdrop.classList.contains("hidden") && editingId === marker.id) { annotationBase = image; const canvas = $("#annotationCanvas"); canvas.width = image.width; canvas.height = image.height; paintAnnotation(); } };
+      image.src = marker.annotationData ? marker.annotationData.base : marker.annotation;
+    }
+    $("#mStart").value = tcAt(dialogTime);
+    $("#mEnd").value = endTime != null ? tcAt(endTime) : "";
+    $("#modalTc").textContent = endTime != null ? tcAt(dialogTime) + " → " + tcAt(endTime) : tcAt(dialogTime);
+
     mResume.checked = state.resume;
     mResume.parentElement.classList.toggle("hidden", dialogMode === "edit");
     modalBackdrop.classList.remove("hidden");
@@ -1829,6 +2064,8 @@
   }
 
   function closeMarkerDialog(cancelled) {
+    const modal = $("#markerModal");
+    markerDialogSizes[modal.classList.contains("annotation-mode") ? "annotation" : "normal"] = modal.style.width || modal.style.height ? { width: modal.style.width, height: modal.style.height } : null;
     modalBackdrop.classList.add("hidden");
     const shouldResume = dialogMode === "new" && wasPlaying && state.resume;
     if (cancelled && shouldResume) video.play().catch(() => {});
@@ -1837,9 +2074,36 @@
   function saveMarker() {
     const title = mTitle.value.trim();
     const note = mNote.value.trim();
+    const info = fpsInfo();
+    const startFrame = tcToFrames($("#mStart").value.trim(), info.nominal, info.drop);
+    const endText = $("#mEnd").value.trim();
+    const endFrame = endText ? tcToFrames(endText, info.nominal, info.drop) : null;
+    const maxFrame = Math.round(duration() * info.actual) + offsetFrames;
+    if (startFrame == null || startFrame < offsetFrames || startFrame > maxFrame ||
+        (endText && (endFrame == null || endFrame <= startFrame || endFrame > maxFrame))) {
+      toast("Enter valid timecodes within the video; range end must be after start");
+      return;
+    }
+    let annotation = null, annotationData = null;
+    if (!$("#annotationSection").classList.contains("hidden")) {
+      if (!annotationBase) { toast("Wait for the annotation image to load"); return; }
+      try {
+        annotation = $("#annotationCanvas").toDataURL("image/png");
+        const baseCanvas = document.createElement("canvas"); baseCanvas.width = $("#annotationCanvas").width; baseCanvas.height = $("#annotationCanvas").height;
+        baseCanvas.getContext("2d").drawImage(annotationBase, 0, 0, baseCanvas.width, baseCanvas.height);
+        annotationData = { base: baseCanvas.toDataURL("image/png"), layers: JSON.parse(JSON.stringify(annotationStrokes)), legacy: annotationLegacy };
+      }
+      catch (e) { toast("Could not save the annotation image"); return; }
+    }
+    const start = (startFrame - offsetFrames) / info.actual;
+    const end = endText ? (endFrame - offsetFrames) / info.actual : null;
     if (dialogMode === "edit") {
       const marker = state.markers.find((m) => m.id === editingId);
       if (marker) {
+        marker.time = start;
+        marker.endTime = end;
+        marker.annotation = annotation;
+        marker.annotationData = annotationData;
         marker.title = title;
         marker.note = note;
         marker.color = +mColor.value;
@@ -1850,7 +2114,10 @@
     } else {
       const newMarker = {
         id: uid(),
-        time: dialogTime,
+        time: start,
+        endTime: end,
+        annotation,
+        annotationData,
         title,
         note,
         color: +mColor.value,
@@ -1859,8 +2126,9 @@
       };
       state.markers.push(newMarker);
       state.selectedMarkerId = newMarker.id;
-      toast("Marker added at " + tcAt(dialogTime));
+      toast("Marker added at " + tcAt(start));
     }
+    if (dialogFromRange) { pendingRangeStart = null; updateRangeStatus(); }
     saveSession();
     renderMarkers();
     if (state.selectedMarkerId) {
@@ -1918,19 +2186,20 @@
       top.className = "m-top";
       const tc = document.createElement("span");
       tc.className = "m-tc mono";
-      tc.textContent = tcAt(m.time);
+      tc.textContent = tcAt(m.time) + (m.endTime != null && m.endTime > m.time ? " → " + tcAt(m.endTime) : "");
       const dot = document.createElement("span");
       dot.className = "m-dot";
       dot.style.background = COLORS[m.color] || COLORS[0];
       const name = document.createElement("span");
-      name.className = "m-name";
-      name.textContent = markerName(m, index);
+      name.className = "m-name"; name.dir = "auto";
+      name.textContent = (m.annotation ? "✎ " : "") + markerName(m, index);
       top.append(tc, dot, name);
       item.appendChild(top);
-      if (m.note) {
+      const displayNote = markerFields(m, index).description;
+      if (displayNote) {
         const note = document.createElement("div");
-        note.className = "m-note";
-        note.textContent = m.note;
+        note.className = "m-note"; note.dir = "auto";
+        note.textContent = displayNote;
         item.appendChild(note);
       }
       const actions = document.createElement("div");
@@ -1980,6 +2249,10 @@
       const tick = document.createElement("span");
       tick.className = "tick" + (m.id === state.selectedMarkerId ? " selected" : "");
       tick.dataset.id = m.id;
+      if (m.endTime != null && m.endTime > m.time) {
+        tick.classList.add("range");
+        tick.style.width = Math.max(0, (Math.min(m.endTime, d) - m.time) / d * 100) + "%";
+      }
       tick.style.left = clamp(m.time / d * 100, 0, 100) + "%";
       tick.style.background = COLORS[m.color] || COLORS[0];
       tick.title = tcAt(m.time) + " — " + markerName(m, index) + " (double-click to edit)";
@@ -2012,12 +2285,15 @@
 
   function buildPremiereTSV() {
     const info = fpsInfo();
-    const zero = framesToTC(0, info.nominal, info.drop);
     const rows = [["Marker Name", "Description", "In", "Out", "Duration", "Marker Type"]];
     sortedMarkers().forEach((m, index) => {
       const tc = framesToTC(Math.round(m.time * info.actual) + offsetFrames, info.nominal, info.drop);
       const fields = markerFields(m, index);
-      rows.push([clean(fields.name), clean(fields.description), tc, tc, zero, m.type || "Comment"]);
+      const startFrame = Math.round(m.time * info.actual);
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.max(startFrame, Math.round(m.endTime * info.actual)) : startFrame;
+      const outTC = framesToTC(endFrame + offsetFrames, info.nominal, info.drop);
+      const durationTC = framesToTC(endFrame - startFrame, info.nominal, info.drop);
+      rows.push([clean(fields.name), clean(fields.description), tc, outTC, durationTC, m.type || "Comment"]);
     });
     return rows.map((r) => r.join("\t")).join("\r\n") + "\r\n";
   }
@@ -2028,14 +2304,17 @@
 
   function buildMarkerboxTSVFor(project) {
     const info = FPS[project.fpsKey] || FPS["25"];
-    const zero = framesToTC(0, info.nominal, info.drop);
     const parsedOffset = tcToFrames(project.startTC || "00:00:00:00", info.nominal, info.drop);
     const offset = parsedOffset == null ? 0 : parsedOffset;
     const markers = Array.isArray(project.markers) ? project.markers.slice().sort((a, b) => a.time - b.time) : [];
     const rows = markers.map((m, index) => {
       const tc = framesToTC(Math.round(m.time * info.actual) + offset, info.nominal, info.drop);
       const fields = markerFields(m, index);
-      return [tc, zero, String(m.color), m.type || "Comment", clean(fields.name), clean(fields.description)].join("\t");
+      // Use an absolute end time for every row, including point markers. Markerbox
+      // accepts end times in its second column; a point has identical in/out.
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.max(Math.round(m.time * info.actual), Math.round(m.endTime * info.actual)) : Math.round(m.time * info.actual);
+      const endTC = framesToTC(endFrame + offset, info.nominal, info.drop);
+      return [tc, endTC, String(m.color), m.type || "Comment", clean(fields.name), clean(fields.description)].join("\t");
     });
     return rows.length ? rows.join("\r\n") + "\r\n" : "";
   }
@@ -2131,13 +2410,22 @@
       type: findCol(["marker type", "type"]),
       color: findCol(["color", "colour"])
     };
-    const hasHeader = col.name >= 0 || col.in >= 0 || col.description >= 0 || col.type >= 0;
+    const hasHeader = !parseCsvTime(table[0][0]) && (col.name >= 0 || col.in >= 0 || col.description >= 0 || col.type >= 0);
     const dataRows = hasHeader ? table.slice(1) : table;
     if (!hasHeader) col = { name: 4, description: 5, in: 0, out: -1, duration: 1, type: 3, color: 2 };
 
     const rows = [];
     let skipped = 0;
     const timeAt = (row, index) => parseCsvTime(index >= 0 ? row[index] : "");
+    const info = fpsInfo();
+    const asFrames = (tc) => tc ? tcToFrames(tc, info.nominal, info.drop) : null;
+    // Headerless Markerbox files may have either durations or absolute ends.
+    // Match Markerbox's whole-column rule, then emit absolute ends consistently.
+    const secondIsEnd = !hasHeader && dataRows.every((row) => {
+      const start = asFrames(timeAt(row, col.in));
+      const second = asFrames(timeAt(row, col.duration));
+      return start == null || second == null || second >= start;
+    });
     dataRows.forEach((row) => {
       if (!row || row.every((cell) => !String(cell).trim())) return;
       let inTC = timeAt(row, col.in);
@@ -2148,13 +2436,19 @@
       if (!inTC) { skipped++; return; }
       const outTC = timeAt(row, col.out);
       const durTC = timeAt(row, col.duration);
-      const durationTC = (outTC && outTC !== inTC) ? outTC : (durTC && durTC !== inTC ? durTC : framesToTC(0, fpsInfo().nominal, fpsInfo().drop));
+      const inFrame = asFrames(inTC);
+      let endFrame = inFrame;
+      if (outTC && asFrames(outTC) != null && asFrames(outTC) >= inFrame) endFrame = asFrames(outTC);
+      else if (durTC && asFrames(durTC) != null) {
+        endFrame = secondIsEnd ? Math.max(inFrame, asFrames(durTC)) : inFrame + asFrames(durTC);
+      }
+      const endTC = framesToTC(endFrame, info.nominal, info.drop);
       const color = colorNameToIndex(col.color >= 0 ? row[col.color] : "");
       let type = String(col.type >= 0 ? row[col.type] || "" : "").trim();
       if (!["Comment", "Chapter", "Segmentation", "Web Link"].includes(type)) type = "Comment";
       const name = clean(col.name >= 0 ? row[col.name] : "");
       const description = clean(col.description >= 0 ? row[col.description] : "");
-      rows.push([inTC, durationTC, String(color), type, name, description].join("\t"));
+      rows.push([inTC, endTC, String(color), type, name, description].join("\t"));
     });
     if (!rows.length) return { rows: [], error: "No rows with a valid time were found" };
     return { rows, skipped };
@@ -2245,6 +2539,36 @@
     return name.replace(/\.[^.]+$/, "") || "markers";
   }
 
+  function buildReviewPackage() {
+    if (!window.fflate) throw new Error("ZIP library unavailable");
+    if (state.markers.length > 2000) throw new Error("Review packages support at most 2000 markers");
+    const ids = new Set();
+    const info = fpsInfo(), files = {}, markers = sortedMarkers().map((m, index) => {
+      if (typeof m.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(m.id) || ids.has(m.id)) throw new Error("Markers must have unique valid IDs");
+      ids.add(m.id);
+      const fields = markerFields(m, index), startFrame = Math.round(m.time * info.actual) + offsetFrames;
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.round(m.endTime * info.actual) + offsetFrames : startFrame;
+      if (fields.name.length > 1000 || fields.description.length > 10000) throw new Error("Marker title or combined notes are too long for the review package");
+      const item = { id: String(m.id), name: fields.name, comment: fields.description, color: m.color, type: m.type || "Comment", startFrame, endFrame, timecode: framesToTC(startFrame, info.nominal, info.drop), image: null };
+      if (m.annotation && endFrame === startFrame) {
+        const path = "images/marker-" + (index + 1) + ".png";
+        const binary = atob(m.annotation.split(",")[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        files[path] = bytes; item.image = path;
+      }
+      return item;
+    });
+    const manifest = { format: "MarkerNote review package", version: 1, project: state.projectName, video: state.videoName, fpsKey: state.fpsKey, fps: info.actual, sequenceStartTimecode: state.startTC, markers };
+    files["manifest.json"] = fflate.strToU8(JSON.stringify(manifest, null, 2));
+    files["markers.tsv"] = fflate.strToU8(buildMarkerboxTSV());
+    const size = Object.values(files).reduce((total, file) => total + file.length, 0);
+    if (size > 100 * 1024 * 1024 || Object.values(files).some(file => file.length > 20 * 1024 * 1024)) throw new Error("Review package is too large");
+    const archive = fflate.zipSync(files, { level: 0 });
+    if (archive.length > 100 * 1024 * 1024) throw new Error("Review package is too large");
+    return archive;
+  }
+
   function exportFile() {
     if (!state.markers.length) return toast("No markers to export yet");
     const format = $("#exportFormat").value;
@@ -2254,6 +2578,9 @@
     } else if (format === "importcsv") {
       download("import.csv", utf16leBlob(buildPremiereTSV()));
       toast("Saved import.csv — put it in Documents, then click Import Premiere markers in Markerbox");
+    } else if (format === "package") {
+      try { download(baseName() + "_review.zip", new Blob([buildReviewPackage()], { type: "application/zip" })); toast("Review package exported"); }
+      catch (e) { toast("Could not export review package: " + e.message); }
     } else if (format === "tsv") {
       download(baseName() + "_markerbox.tsv", new Blob([buildMarkerboxTSV()], { type: "text/tab-separated-values;charset=utf-8" }));
       toast("Markerbox paste file exported");
@@ -2271,7 +2598,7 @@
       toast("Copied! Paste into Markerbox’s text area in Premiere Pro");
     } catch (e) {
       const ta = document.createElement("textarea");
-      ta.value = normalized;
+      ta.value = text;
       ta.style.position = "fixed";
       ta.style.opacity = "0";
       document.body.appendChild(ta);
@@ -2449,7 +2776,7 @@
       !$("#projectsBackdrop").classList.contains("hidden");
   }
 
-  const GLOBAL_KEYS = [" ", "k", "m", "f"];
+  const GLOBAL_KEYS = [" ", "k", "m", "a", "b", "n", "f"];
 
   function handleGlobalShortcut(e) {
     if (!modalBackdrop.classList.contains("hidden")) {
@@ -2465,7 +2792,7 @@
     const key = e.key === " " ? " " : e.key.toLowerCase();
     const isGlobal = GLOBAL_KEYS.includes(key) || e.code === "Space";
     const isArrow = ["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key);
-    if (isArrow && anyDialogOpen()) return;
+    if (anyDialogOpen()) return;
 
     // A focused button/menu must not swallow Space, K, M or F.
     if (target && target.tagName === "SELECT") {
@@ -2493,11 +2820,18 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (key === "m") { e.preventDefault(); dropFocus(target); openMarkerDialog(null); }
+    else if (key === "a") { e.preventDefault(); dropFocus(target); captureAnnotation(); }
+    else if (key === "b") { e.preventDefault(); dropFocus(target); setRangeStart(); }
+    else if (key === "n") { e.preventDefault(); dropFocus(target); setRangeEnd(); }
     else if (e.code === "Space" || key === "k") { e.preventDefault(); dropFocus(target); togglePlay(); }
     else if (key === "j") seekBy(-state.seekStep);
     else if (key === "l") seekBy(state.seekStep);
-    else if (key === "arrowleft") { e.preventDefault(); seekBy(e.shiftKey ? -1 : -state.seekStep); }
-    else if (key === "arrowright") { e.preventDefault(); seekBy(e.shiftKey ? 1 : state.seekStep); }
+    else if (key === "arrowleft" || key === "arrowright") {
+      e.preventDefault();
+      const direction = key === "arrowleft" ? -1 : 1;
+      if (video.paused) stepFrame(direction);
+      else seekBy(direction * (e.shiftKey ? 1 : state.seekStep));
+    }
     else if (key === "arrowup") { e.preventDefault(); nudgeVolume(e.shiftKey ? 0.01 : 0.05); }
     else if (key === "arrowdown") { e.preventDefault(); nudgeVolume(e.shiftKey ? -0.01 : -0.05); }
     else if (key === "[") bumpRate(-1);
@@ -2541,6 +2875,77 @@
   $("#frameFwdBtn").addEventListener("click", () => stepFrame(1));
   $("#slowerBtn").addEventListener("click", () => bumpRate(-1));
   $("#fasterBtn").addEventListener("click", () => bumpRate(1));
+  const annotationCanvas = $("#annotationCanvas");
+  let annotationZoom = 1, annotationPanX = 0, annotationPanY = 0, annotationPanning = null;
+  function updateAnnotationView() {
+    const maxX = annotationCanvas.offsetWidth * (annotationZoom - 1) / 2, maxY = annotationCanvas.offsetHeight * (annotationZoom - 1) / 2;
+    annotationPanX = clamp(annotationPanX, -maxX, maxX); annotationPanY = clamp(annotationPanY, -maxY, maxY);
+    annotationCanvas.style.transform = `translate(${annotationPanX}px, ${annotationPanY}px) scale(${annotationZoom})`;
+    $("#annotationZoomLevel").textContent = Math.round(annotationZoom * 100) + "%";
+    $("#annotationZoomOut").disabled = annotationZoom <= 1; $("#annotationZoomIn").disabled = annotationZoom >= 8;
+  }
+  function resetAnnotationView() { annotationZoom = 1; annotationPanX = annotationPanY = 0; annotationPanning = null; annotationCanvas.classList.remove("panning"); updateAnnotationView(); }
+  function zoomAnnotation(factor) {
+    const old = annotationZoom; annotationZoom = clamp(annotationZoom * factor, 1, 8);
+    annotationPanX *= annotationZoom / old; annotationPanY *= annotationZoom / old; updateAnnotationView();
+  }
+  $("#annotationZoomIn").addEventListener("click", () => zoomAnnotation(1.5));
+  $("#annotationZoomOut").addEventListener("click", () => zoomAnnotation(1 / 1.5));
+  $("#annotationZoomFit").addEventListener("click", resetAnnotationView);
+  window.addEventListener("resize", updateAnnotationView);
+  if (window.ResizeObserver) new ResizeObserver(updateAnnotationView).observe(annotationCanvas);
+  function annotationPoint(e) {
+    const rect = annotationCanvas.getBoundingClientRect();
+    return { x: clamp((e.clientX - rect.left) / rect.width * annotationCanvas.width, 0, annotationCanvas.width), y: clamp((e.clientY - rect.top) / rect.height * annotationCanvas.height, 0, annotationCanvas.height) };
+  }
+  annotationCanvas.addEventListener("pointerdown", (e) => {
+    if (!annotationBase || e.button !== 0) return;
+    const tool = $("#annotationTool").value;
+    if (tool === "pan") {
+      annotationPanning = { x: e.clientX, y: e.clientY, panX: annotationPanX, panY: annotationPanY };
+      annotationCanvas.classList.add("panning"); e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId); return;
+    }
+    const point = annotationPoint(e);
+    if (tool === "move") { if (annotationSelected < 0) return; annotationMove = point; }
+    else {
+      const text = tool === "text" ? t("Text") : tool === "number" ? String(annotationStrokes.filter(s => s.tool === "number").length + 1) : "";
+      annotationDrawing = { tool, color: $("#annotationColor").value, text, points: [point] };
+    }
+    e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId); paintAnnotation();
+  });
+  annotationCanvas.addEventListener("pointermove", (e) => {
+    if (annotationPanning) { annotationPanX = annotationPanning.panX + e.clientX - annotationPanning.x; annotationPanY = annotationPanning.panY + e.clientY - annotationPanning.y; updateAnnotationView(); }
+    else if (annotationMove && annotationStrokes[annotationSelected]) { const p = annotationPoint(e), dx = p.x - annotationMove.x, dy = p.y - annotationMove.y; annotationStrokes[annotationSelected].points.forEach(q => { q.x += dx; q.y += dy; }); annotationMove = p; paintAnnotation(); }
+    else if (annotationDrawing) { annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); }
+  });
+  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationPanning) { annotationPanning = null; annotationCanvas.classList.remove("panning"); return; } if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = ""; $("#layerLabel").value = annotationDrawing.text || ""; $("#layerLabel").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); $("#layerLabelTitle").classList.toggle("hidden", !["text", "number"].includes(annotationDrawing.tool)); const textLayer = annotationDrawing.tool === "text" || annotationDrawing.tool === "number"; annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); if (textLayer) $("#layerLabel").focus(); });
+  annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; annotationMove = null; annotationPanning = null; annotationCanvas.classList.remove("panning"); paintAnnotation(); });
+  $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
+  function setAnnotationTool(tool) {
+    $("#annotationTool").value = tool;
+    annotationCanvas.classList.toggle("pan-tool", tool === "pan");
+    document.querySelectorAll(".annotation-tool[data-tool]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tool === tool)));
+  }
+  document.querySelectorAll(".annotation-tool[data-tool]").forEach(button => button.addEventListener("click", () => setAnnotationTool(button.dataset.tool)));
+  $("#annotationTool").addEventListener("change", () => setAnnotationTool($("#annotationTool").value));
+  function updateDrawingColor() { $("#currentAnnotationColor").style.backgroundColor = $("#annotationColor").value; }
+  $("#annotationColor").addEventListener("input", updateDrawingColor);
+  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; updateDrawingColor(); button.closest("details").open = false; }));
+  function resizeMarkerModal(delta) {
+    const modal = $("#markerModal"), rect = modal.getBoundingClientRect();
+    modal.style.width = Math.max(320, Math.min(window.innerWidth - 36, rect.width + delta)) + "px";
+    modal.style.height = Math.max(240, Math.min(window.innerHeight - 36, rect.height + delta)) + "px";
+  }
+  $("#modalSmaller").addEventListener("click", () => resizeMarkerModal(-100));
+  $("#modalLarger").addEventListener("click", () => resizeMarkerModal(100));
+  $("#layerColor").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; paintAnnotation(); });
+  $("#layerLabel").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.text = $("#layerLabel").value; paintAnnotation(); });
+  $("#layerText").addEventListener("input", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.note = $("#layerText").value; const button = $("#layerList").children[annotationSelected]?.querySelector("button"); if (button) button.textContent = (annotationSelected + 1) + ". " + layer.tool + (layer.note ? " — " + layer.note : ""); });
+  $("#layerDelete").addEventListener("click", () => { if (annotationSelected < 0) return; annotationStrokes.splice(annotationSelected, 1); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
+  $("#annotateBtn").addEventListener("click", captureAnnotation);
+  $("#rangeStartBtn").addEventListener("click", setRangeStart);
+  $("#rangeEndBtn").addEventListener("click", setRangeEnd);
+  $("#rangeClearBtn").addEventListener("click", () => { pendingRangeStart = null; updateRangeStatus(); });
   $("#addBtn").addEventListener("click", () => openMarkerDialog(null));
   $("#addBtn2").addEventListener("click", () => openMarkerDialog(null));
   $("#saveMarker").addEventListener("click", saveMarker);
@@ -2825,6 +3230,7 @@
     i18n.setLanguage(language);
     try { localStorage.setItem("markernote:appearance", JSON.stringify({ theme, language })); } catch (e) { /* ignore */ }
     updateFolderUI();
+    updateRangeStatus();
     markSaved(false);
     renderMarkers();
     renderProjects();

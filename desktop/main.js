@@ -44,7 +44,7 @@ async function videoResponse(request) {
       if (match[1] && match[2]) end = Math.min(end, Number(match[2]));
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
     }
-    const headers = { 'Content-Type': mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Content-Length': String(Math.max(0, end - start + 1)) };
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Content-Length': String(Math.max(0, end - start + 1)) };
     if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
     const body = request.method === 'HEAD' || !size ? null : Readable.toWeb(fs.createReadStream(file, { start, end }));
     return new Response(body, { status: range ? 206 : 200, headers });

@@ -1,7 +1,7 @@
 {
   "name": "markernote",
   "productName": "MarkerNote",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Offline video notes for Premiere Pro markers",
   "main": "desktop/main.js",
   "author": "MarkerNote contributors",
@@ -23,6 +23,7 @@
     "files": [
       "index.html",
       "i18n.js",
+      "vendor/**/*",
       "desktop/**/*",
       "package.json"
     ],

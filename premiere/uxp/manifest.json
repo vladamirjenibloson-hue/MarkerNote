@@ -1,0 +1,10 @@
+{
+  "id": "app.markernote.review.uxp",
+  "name": "MarkerNote Review",
+  "version": "0.1.0",
+  "main": "index.html",
+  "manifestVersion": 5,
+  "host": { "app": "premierepro", "minVersion": "25.6.0" },
+  "entrypoints": [{ "type": "panel", "id": "markernoteReview", "label": { "default": "MarkerNote Review" }, "minimumSize": { "width": 260, "height": 300 }, "preferredDockedSize": { "width": 380, "height": 600 } }],
+  "requiredPermissions": { "localFileSystem": "request" }
+}
