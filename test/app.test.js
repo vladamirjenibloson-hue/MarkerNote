@@ -478,3 +478,22 @@ test('annotation zoom and hand pan preserve image coordinates and do not create 
   d.getElementById('annotationZoomFit').click();assert.match(canvas.style.transform,/translate\(0px(?:, 0px)?\) scale\(1\)/); assert.equal(d.getElementById('annotationZoomOut').disabled,true);
   d.getElementById('cancelMarker').click(); w.close();
 });
+
+test('user-authored marker and annotation text uses automatic direction and survives export', async () => {
+  const w=setup(); await settle(); const d=w.document, video=d.getElementById('video');
+  for (const id of ['mTitle','mNote','layerLabel','layerText']) assert.equal(d.getElementById(id).getAttribute('dir'),'auto');
+  assert.notEqual(d.getElementById('mStart').getAttribute('dir'),'auto');
+  video.src='blob:video'; Object.defineProperties(video,{readyState:{value:4},duration:{value:60},videoWidth:{value:1280},videoHeight:{value:720}});
+  const draws=[]; const context={drawImage(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},save(){},restore(){},arc(){},fillText(text){draws.push([text,this.direction]);}};
+  w.HTMLCanvasElement.prototype.getContext=()=>context; w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,iVBORw0KGgo=';
+  w.HTMLCanvasElement.prototype.setPointerCapture=()=>{}; w.HTMLCanvasElement.prototype.getBoundingClientRect=()=>({left:0,top:0,width:1280,height:720});
+  const original=w.getComputedStyle.bind(w); w.getComputedStyle=el=>el.tagName==='SPAN' && el.dir==='auto' && el.style.visibility==='hidden' ? {direction:/^[\u0600-\u06ff]/.test(el.textContent)?'rtl':'ltr'} : original(el);
+  d.getElementById('annotateBtn').click(); d.querySelector('[data-tool=text]').click(); const canvas=d.getElementById('annotationCanvas');
+  for(const name of ['pointerdown','pointerup']) canvas.dispatchEvent(new w.MouseEvent(name,{button:0,clientX:300,clientY:300,bubbles:true}));
+  const input=d.getElementById('layerLabel'); input.value='مرحبا بالعالم'; input.dispatchEvent(new w.Event('input')); assert.ok(draws.some(([text,dir])=>text==='مرحبا بالعالم' && dir==='rtl'));
+  d.getElementById('mTitle').value='عنوان'; d.getElementById('mNote').value='ملاحظة مع English 123'; d.getElementById('saveMarker').click();
+  assert.equal(d.querySelector('.m-name').dir,'auto'); assert.equal(d.querySelector('.m-note').dir,'auto');
+  let blob;w.URL.createObjectURL=b=>{blob=b;return 'blob:export'};w.HTMLAnchorElement.prototype.click=function(){};change(w,'exportFormat','json');d.getElementById('exportBtn').click();
+  const raw=await new Promise((resolve,reject)=>{const r=new w.FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(blob)}); const item=JSON.parse(raw).markers[0];
+  assert.equal(item.title,'عنوان'); assert.equal(item.note,'ملاحظة مع English 123'); assert.equal(item.annotationData.layers[0].text,'مرحبا بالعالم'); w.close();
+});

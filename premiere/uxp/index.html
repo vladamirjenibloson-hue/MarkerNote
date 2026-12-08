@@ -30,13 +30,13 @@
           <div id="summary" class="review-summary"></div>
         </div>
         <div class="list-header"><button id="addMarker" class="done-button" type="button" disabled>+ Add at playhead</button><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to jump & preview</span></div>
-        <div class="search-wrap"><span aria-hidden="true" class="search-icon">⌕</span><input id="search" type="search" aria-label="Search markers" placeholder="Search markers"></div>
+        <div class="search-wrap"><span aria-hidden="true" class="search-icon">⌕</span><input id="search" dir="auto" type="search" aria-label="Search markers" placeholder="Search markers"></div>
         <div id="list" class="marker-list" aria-label="Review markers"></div>
         <div id="noResults" class="no-results" hidden>No matching markers.</div>
         <form id="markerForm" class="marker-form" hidden>
           <div id="formHeading" class="section-title">ADD MARKER AT PLAYHEAD</div>
-          <label>Title <input id="formName" type="text" maxlength="1000" required></label>
-          <label>Note <textarea id="formComment" maxlength="10000" rows="3"></textarea></label>
+          <label>Title <input id="formName" dir="auto" type="text" maxlength="1000" required></label>
+          <label>Note <textarea id="formComment" dir="auto" maxlength="10000" rows="3"></textarea></label>
           <p>Changes are written to the linked marker in the active Premiere sequence.</p>
           <button id="formSave" class="jump-button" type="submit">Save marker</button> <button id="formCancel" class="done-button" type="button">Cancel</button>
         </form>
@@ -44,7 +44,7 @@
         <section id="detail" class="detail" hidden>
           <div class="detail-heading"><div class="section-title">MARKER DETAILS</div><span id="detailTime" class="detail-time"></span></div>
           <button id="foldImage" class="fold-button" type="button" aria-expanded="true">Hide annotated frame ▴</button><div id="imageFrame" class="image-frame"><img id="image" alt="Annotated video frame"></div>
-          <div class="detail-content"><h3 id="title"></h3><p id="note"></p></div>
+          <div class="detail-content"><h3 id="title" dir="auto"></h3><p id="note" dir="auto"></p></div>
         </section>
       </div>
     </main>

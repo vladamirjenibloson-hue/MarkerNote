@@ -301,3 +301,13 @@ test('rapid marker selection jumps to the latest selection and disabled actions 
   d.getElementById('import').click(); await new Promise(r=>setTimeout(r,0)); d.querySelectorAll('.marker-main')[0].click(); await new Promise(r=>setTimeout(r,0));
   d.querySelectorAll('.marker-main')[1].click(); d.querySelectorAll('.marker-main')[2].click(); release(); await new Promise(r=>setTimeout(r,0)); assert.deepEqual(jumps,['one','three']); assert.equal(d.querySelector('.marker.selected .marker-name').textContent,'three'); w.close();
 });
+
+test('review panel applies automatic text direction to user content and editor fields', async () => {
+  const {JSDOM}=require('jsdom'), w=new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'),{runScripts:'outside-only'}).window;
+  w.MNZip=zip; w.MarkerNoteReview=core; w.MNHost={context:async()=>({project:'p',sequence:'s'}), importMarkers:async()=> 'ok', jump:async()=>{}};
+  w.eval(fs.readFileSync('premiere/common/panel.js','utf8'));
+  const m=marker('ar',1,1);m.name='عنوان';m.comment='ملاحظة English 123';await w.MNLoadReview(packageZip(manifest([m])));
+  const d=w.document; for(const id of ['search','formName','formComment','title','note'])assert.equal(d.getElementById(id).dir,'auto');
+  assert.equal(d.querySelector('.marker-name').dir,'auto');assert.equal(d.querySelector('.marker-comment').dir,'auto');d.querySelector('.marker-main').click();
+  assert.equal(d.getElementById('note').textContent,'ملاحظة English 123'); w.close();
+});

@@ -50,8 +50,8 @@ button:disabled { opacity: .42; cursor: default; }
 .marker-top { display: flex; align-items: center; gap: 7px; }
 .marker-time { color: #a8bfe1; font-family: ui-monospace, Consolas, monospace; font-size: 10px; white-space: nowrap; }
 .marker-kind { color: #a2a8b0; font-size: 9px; letter-spacing: .4px; }
-.marker-name { display: block; color: #eeeef0; margin-top: 4px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.marker-comment { display: block; color: #979ca5; margin-top: 3px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.marker-name { text-align: start; display: block; color: #eeeef0; margin-top: 4px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.marker-comment { text-align: start; display: block; color: #979ca5; margin-top: 3px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .marker-image-icon { color: #a5b8d5; font-size: 15px; line-height: 1; margin-top: 2px; }
 .no-results, .preview-empty { padding: 22px 14px; text-align: center; color: #8d939b; line-height: 1.45; }
 .preview-empty { border-top: 1px solid #35373b; }

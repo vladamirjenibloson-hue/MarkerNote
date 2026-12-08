@@ -55,8 +55,8 @@
       top.appendChild(node('span', 'marker-time', m.timecode));
       if (state.done[m.id]) top.appendChild(node('span', 'marker-done', '✓ DONE'));
       if (m.endFrame > m.startFrame) top.appendChild(node('span', 'marker-kind', 'RANGE'));
-      body.appendChild(top); body.appendChild(node('span', 'marker-name', m.name));
-      if (m.comment) body.appendChild(node('span', 'marker-comment', m.comment));
+      body.appendChild(top); const name = node('span', 'marker-name', m.name); name.dir = 'auto'; body.appendChild(name);
+      if (m.comment) { const comment = node('span', 'marker-comment', m.comment); comment.dir = 'auto'; body.appendChild(comment); }
       button.appendChild(dot); button.appendChild(body);
       if (m.image) { const icon = node('span', 'marker-image-icon', '▧'); icon.title = 'Annotated frame'; icon.setAttribute('aria-label', 'Annotated frame'); button.appendChild(icon); }
       function select(focus) { selected = m; imageFolded = false; $('markerForm').hidden = true; formMode = null; formItem = null; render(); if (focus) { const active = list.querySelector('.marker.selected .marker-main'); if (active) active.focus(); } }

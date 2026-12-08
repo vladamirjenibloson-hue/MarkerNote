@@ -471,7 +471,7 @@
   .annotation-layers h4 { margin: 0 0 8px; }
   .layer-list { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
   .layer-row { display: flex; gap: 5px; align-items: center; }
-  .layer-row button:first-child { text-align: left; flex: 1; min-width: 0; }
+  .layer-row button:first-child { text-align: start; flex: 1; min-width: 0; }
   .layer-row button[aria-pressed="true"] { border-color: var(--accent2); }
   .layer-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
   .layer-edit input[type=text], .layer-edit textarea { width: 100%; min-width: 0; }
@@ -731,7 +731,7 @@
       </div>
       <div class="marker-fields">
         <div id="annotationLayers" class="annotation-layers hidden"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
-          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
+          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><label id="layerLabelTitle" for="layerLabel">Drawing text</label><input id="layerLabel" dir="auto" type="text" maxlength="160" placeholder="Drawing text"><label for="layerText">Layer note</label><textarea id="layerText" dir="auto" rows="3" maxlength="2000" placeholder="What should be changed?"></textarea><button id="layerDelete" type="button">Delete layer</button></div>
         </div>
         <div class="row">
           <label class="field">Start timecode
@@ -742,10 +742,10 @@
           </label>
         </div>
         <label class="field">Title (optional)
-          <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
+          <input id="mTitle" dir="auto" type="text" maxlength="160" placeholder="Short marker name">
         </label>
         <label class="field">Note
-          <textarea id="mNote" placeholder="What happens here? What needs fixing?"></textarea>
+          <textarea id="mNote" dir="auto" placeholder="What happens here? What needs fixing?"></textarea>
         </label>
         <div class="row">
           <label class="field">Marker color
@@ -1937,6 +1937,16 @@
     openMarkerDialog(null, { start: pendingRangeStart, end: video.currentTime });
   }
 
+  // Let the browser's Unicode bidi algorithm choose the base direction of drawing text.
+  const annotationDirectionCache = new Map();
+  function annotationTextDirection(text) {
+    if (annotationDirectionCache.has(text)) return annotationDirectionCache.get(text);
+    const probe = document.createElement("span"); probe.dir = "auto"; probe.textContent = text;
+    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none"; document.body.appendChild(probe);
+    const direction = window.getComputedStyle(probe).direction || "ltr"; probe.remove();
+    if (annotationDirectionCache.size >= 300) annotationDirectionCache.clear();
+    annotationDirectionCache.set(text, direction); return direction;
+  }
   function paintAnnotation() {
     const canvas = $("#annotationCanvas"), ctx = canvas.getContext("2d");
     if (!annotationBase || !ctx) return;
@@ -1953,6 +1963,7 @@
       else if (stroke.tool === "ellipse") ctx.ellipse((first.x + last.x) / 2, (first.y + last.y) / 2, Math.abs(last.x - first.x) / 2, Math.abs(last.y - first.y) / 2, 0, 0, 2 * Math.PI);
       else if (stroke.tool === "text" || stroke.tool === "number") {
         ctx.font = "bold " + Math.max(18, Math.round(canvas.width / 35)) + "px sans-serif";
+        ctx.direction = annotationTextDirection(stroke.text || "");
         if (stroke.tool === "number") { ctx.arc(first.x, first.y, Math.max(14, canvas.width / 55), 0, 2 * Math.PI); ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; }
         ctx.fillText(stroke.text || "", first.x, first.y);
       } else { ctx.moveTo(first.x, first.y); if (stroke.tool === "pen" || stroke.tool === "highlight") stroke.points.forEach(p => ctx.lineTo(p.x, p.y)); else ctx.lineTo(last.x, last.y); }
@@ -2180,14 +2191,14 @@
       dot.className = "m-dot";
       dot.style.background = COLORS[m.color] || COLORS[0];
       const name = document.createElement("span");
-      name.className = "m-name";
+      name.className = "m-name"; name.dir = "auto";
       name.textContent = (m.annotation ? "✎ " : "") + markerName(m, index);
       top.append(tc, dot, name);
       item.appendChild(top);
       const displayNote = markerFields(m, index).description;
       if (displayNote) {
         const note = document.createElement("div");
-        note.className = "m-note";
+        note.className = "m-note"; note.dir = "auto";
         note.textContent = displayNote;
         item.appendChild(note);
       }
