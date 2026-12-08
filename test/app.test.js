@@ -455,3 +455,26 @@ test('marker and annotation dialogs can be resized independently and tools use c
   d.getElementById('modalLarger').click(); d.getElementById('cancelMarker').click(); d.getElementById('annotateBtn').click(); assert.equal(modal.style.width,'620px');
   d.getElementById('cancelMarker').click(); w.close();
 });
+
+test('annotation zoom and hand pan preserve image coordinates and do not create layers', async () => {
+  const w=setup(); await settle(); const d=w.document, canvas=d.getElementById('annotationCanvas'), video=d.getElementById('video');
+  video.src='blob:video'; Object.defineProperties(video,{readyState:{value:4},duration:{value:60},videoWidth:{value:1280},videoHeight:{value:720}});
+  w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},save(){},restore(){},arc(){},fillText(){}});
+  w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,iVBORw0KGgo='; canvas.setPointerCapture=()=>{};
+  Object.defineProperties(canvas,{offsetWidth:{value:640},offsetHeight:{value:360}});
+  canvas.getBoundingClientRect=()=>{ const m=canvas.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/), x=m?Number(m[1]):0, y=m?Number(m[2]):0, z=m?Number(m[3]):1; return {left:320-320*z+x,top:180-180*z+y,width:640*z,height:360*z}; };
+  d.getElementById('annotateBtn').click();
+  const point=(name,x,y)=>canvas.dispatchEvent(new w.MouseEvent(name,{clientX:x,clientY:y,button:0,bubbles:true}));
+  d.getElementById('annotationZoomIn').click(); assert.equal(d.getElementById('annotationZoomLevel').textContent,'150%');
+  d.querySelector('[data-tool=pan]').click(); point('pointerdown',300,150); point('pointermove',200,120); point('pointerup',200,120);
+  assert.equal(canvas.style.transform,'translate(-100px, -30px) scale(1.5)'); assert.equal(d.querySelectorAll('.layer-row').length,0);
+  d.querySelector('[data-tool=arrow]').click(); point('pointerdown',200,120); point('pointerup',250,150); assert.equal(d.querySelectorAll('.layer-row').length,1);
+  d.getElementById('saveMarker').click(); let blob; w.URL.createObjectURL=b=>{blob=b;return 'blob:x'};w.HTMLAnchorElement.prototype.click=function(){};
+  change(w,'exportFormat','json');d.getElementById('exportBtn').click(); const raw=await new Promise((resolve,reject)=>{const r=new w.FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(blob)});
+  const layers=JSON.parse(raw).markers[0].annotationData.layers; assert.equal(layers.length,1); assert.equal(layers[0].tool,'arrow');
+  assert.ok(Math.abs(layers[0].points[0].x-613.3333333333)<1e-6); assert.ok(Math.abs(layers[0].points[0].y-320)<1e-6);
+  d.getElementById('annotateBtn').click(); assert.equal(d.getElementById('annotationZoomLevel').textContent,'100%');
+  for(let i=0;i<10;i++)d.getElementById('annotationZoomIn').click(); assert.equal(d.getElementById('annotationZoomLevel').textContent,'800%'); assert.equal(d.getElementById('annotationZoomIn').disabled,true);
+  d.getElementById('annotationZoomFit').click();assert.match(canvas.style.transform,/translate\(0px(?:, 0px)?\) scale\(1\)/); assert.equal(d.getElementById('annotationZoomOut').disabled,true);
+  d.getElementById('cancelMarker').click(); w.close();
+});

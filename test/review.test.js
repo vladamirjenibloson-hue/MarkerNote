@@ -72,7 +72,7 @@ test('review panel opens annotated image on row click and jumps through host', a
   icon.dispatchEvent(new w.MouseEvent('mouseleave')); assert.equal(w.document.getElementById('iconTooltip').hidden, true);
   icon.click(); await new Promise(r => setTimeout(r, 0)); assert.equal(jumped, 'visual');
   w.document.querySelectorAll('.marker')[1].click();
-  assert.equal(w.document.getElementById('image').hidden, true);
+  assert.equal(w.document.getElementById('image').hidden, true); assert.equal(w.document.getElementById('imageFrame').hidden, true); assert.equal(w.document.getElementById('noImage'),null);
   await new Promise(r => setTimeout(r, 0)); assert.equal(jumped, 'plain');
   w.close();
 });

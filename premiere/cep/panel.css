@@ -60,8 +60,6 @@ button:disabled { opacity: .42; cursor: default; }
 .detail-time { font-family: ui-monospace, Consolas, monospace; color: #a8bfe1; font-size: 10px; white-space: nowrap; }
 .image-frame { margin: 0 14px; background: #141517; border: 1px solid #414449; border-radius: 5px; overflow: hidden; text-align: center; }
 #image { display: block; width: 100%; height: auto; max-height: 38vh; object-fit: contain; }
-.text-only { margin: 0 14px; padding: 19px 10px; border: 1px dashed #44474c; border-radius: 5px; color: #a4a9b0; text-align: center; }
-.text-only span { color: #686d74; }
 .detail-content { padding: 12px 14px 16px; }
 .detail-content h3 { margin: 0; color: #f2f2f3; font-size: 13px; overflow-wrap: anywhere; }
 .detail-content p { margin: 7px 0 12px; color: #b8bbc1; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

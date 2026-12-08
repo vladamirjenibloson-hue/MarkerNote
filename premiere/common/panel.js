@@ -79,7 +79,7 @@
       $('note').hidden = !selected.comment;
       $('detailTime').textContent = selected.timecode;
       $('foldImage').hidden = !selected.image; $('foldImage').textContent = imageFolded ? 'Show annotated frame ▾' : 'Hide annotated frame ▴'; $('foldImage').setAttribute('aria-expanded', String(!imageFolded));
-      $('imageFrame').hidden = !selected.image || imageFolded; $('image').hidden = !selected.image || imageFolded; $('noImage').hidden = !!selected.image;
+      $('imageFrame').hidden = !selected.image || imageFolded; $('image').hidden = !selected.image || imageFolded;
       $('image').src = selected.image ? 'data:image/png;base64,' + base64(review.files[selected.image]) : '';
     }
     updateActions();

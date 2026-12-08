@@ -1,6 +1,7 @@
 // UI translations. Marker data, timecodes and export format tokens stay unchanged.
 window.MarkerNoteI18n = (() => {
   const pairs = [
+    ['Hand tool','أداة اليد','Qalabka gacanta'], ['Zoom in','تكبير','Soo dhawayn'], ['Zoom out','تصغير','Fogee'], ['Fit image','ملاءمة الصورة','Waafaji sawirka'], ['Fit','ملاءمة','Waafaji'],
     ['Drag the corner to resize','اسحب الزاوية لتغيير الحجم','Jiid geeska si aad u cabbirto'],
     ['Drawing text','نص الرسم','Qoraalka sawirka'], ['Layer note','ملاحظة الطبقة','Qoraalka lakabka'],
     ['Line','خط','Xariiq'], ['Ellipse','شكل بيضاوي','Qaab ukun'], ['Highlighter','تمييز','Muujiye'], ['Text','نص','Qoraal'], ['Number','رقم','Lambar'],
