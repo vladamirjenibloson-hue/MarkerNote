@@ -1,1 +1,76 @@
-body {font: 13px sans-serif; margin: 12px; background: #242424; color: #eee} button {background:#474747;color:white;border:1px solid #777;border-radius:4px;padding:7px;margin:3px;cursor:pointer} button:disabled {opacity:.4} p,#summary {color:#ccc;line-height:1.4} #list {max-height: 220px;overflow:auto;margin:10px 0} .marker {display:block;text-align:left;width:100%;overflow-wrap:anywhere} .marker.selected {border-color:#efc14a} #image {max-width:100%;height:auto;display:block} #image[hidden], [hidden] {display:none} #status {white-space:pre-wrap} #note {white-space:pre-wrap;overflow-wrap:anywhere}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #202124; color: #e6e7e9; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid #7daeff; outline-offset: 2px; }
+button:disabled { opacity: .42; cursor: default; }
+[hidden], #image[hidden] { display: none !important; }
+.app-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.app-header { position: relative; z-index: 5; flex-shrink: 0; min-height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #282a2d; border-bottom: 1px solid #393b3f; }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-mark { position: relative; width: 30px; height: 30px; border: 1px solid #5277ab; border-radius: 7px; background: #344c6a; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #dceaff; letter-spacing: -1px; }
+.brand-mark span { color: #92bdff; font-size: 15px; margin: 1px 0 0 1px; }
+.brand-name { font-size: 13px; font-weight: 650; letter-spacing: .1px; }
+.brand-subtitle { margin-top: 3px; font-size: 9px; letter-spacing: 1.1px; font-weight: 650; color: #989da5; }
+.menu-wrap { position: relative; }
+.icon-button { width: 32px; height: 30px; padding: 0 0 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #c8cbd0; font-size: 23px; line-height: 1; }
+.icon-button:hover, .icon-button[aria-expanded="true"] { border-color: #4c4f54; background: #37393d; color: #fff; }
+.action-menu { position: absolute; right: 0; top: 36px; width: 206px; padding: 6px; background: #303237; border: 1px solid #505359; border-radius: 7px; box-shadow: 0 8px 25px rgba(0,0,0,.42); }
+.menu-label { padding: 7px 8px 6px; color: #979ca4; font-size: 9px; font-weight: 700; letter-spacing: .9px; }
+.menu-item { width: 100%; display: flex; gap: 9px; align-items: center; text-align: left; border: 0; border-radius: 4px; color: #e6e7e9; background: transparent; padding: 9px 8px; }
+.menu-item:not(:disabled):hover { background: #44474c; }
+.menu-icon { width: 16px; color: #9bbdfa; text-align: center; font-size: 15px; }
+.workspace { flex: 1; min-height: 0; overflow-y: auto; }
+.welcome { padding: 54px 24px 30px; text-align: center; max-width: 340px; margin: auto; }
+.welcome-icon { margin: 0 auto 17px; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid #4a586a; border-radius: 12px; background: #303a47; color: #b8d2ff; font-size: 25px; }
+.welcome-title { color: #f0f1f3; font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+.welcome p { color: #a1a5ad; line-height: 1.55; margin: 8px 0 17px; }
+.primary-button { border: 1px solid #709bec; border-radius: 5px; padding: 8px 14px; background: #567ec4; color: #fff; font-weight: 600; }
+.primary-button:hover { background: #648fdc; }
+.welcome-foot { margin-top: 24px; color: #777e87; font-size: 9px; letter-spacing: 1px; }
+.review-workspace { min-width: 0; }
+.review-overview { padding: 15px 14px 13px; border-bottom: 1px solid #393b3f; background: #25272a; }
+.overview-label, .section-title { color: #9ca2ab; font-size: 10px; font-weight: 700; letter-spacing: .9px; }
+.local-badge { display: inline-block; margin-left: 4px; padding: 2px 5px; border: 1px solid #476258; border-radius: 3px; color: #8fbea8; font-size: 8px; letter-spacing: .6px; }
+.review-name { margin-top: 8px; color: #eff0f2; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-summary { margin-top: 4px; color: #989da5; font-size: 11px; }
+.list-header { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px 8px; }
+.count-badge { display: inline-block; min-width: 19px; margin-left: 3px; padding: 2px 5px; border-radius: 8px; background: #3a3c40; color: #d4d5d8; text-align: center; font-size: 10px; letter-spacing: 0; }
+.section-hint { color: #858b94; font-size: 10px; }
+.search-wrap { display: flex; align-items: center; margin: 0 14px 9px; padding: 0 8px; height: 30px; background: #1b1c1e; border: 1px solid #414449; border-radius: 5px; }
+.search-icon { color: #9ca1aa; font-size: 19px; line-height: 1; margin-right: 6px; }
+#search { min-width: 0; width: 100%; color: #e8e9eb; border: 0; outline: none; background: transparent; }
+#search::placeholder { color: #81868e; }
+.marker-list { min-height: 0; max-height: 32vh; overflow-y: auto; border-top: 1px solid #34363a; border-bottom: 1px solid #34363a; }
+.marker { width: 100%; display: flex; align-items: flex-start; gap: 9px; padding: 10px 14px; border: 0; border-bottom: 1px solid #303236; border-left: 3px solid transparent; background: transparent; color: #d9dbdf; text-align: left; }
+.marker:hover { background: #303238; }
+.marker.selected { background: #303e50; border-left-color: #80aef6; }
+.marker-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; }
+.marker-body { display: block; flex: 1; min-width: 0; }
+.marker-top { display: flex; align-items: center; gap: 7px; }
+.marker-time { color: #a8bfe1; font-family: ui-monospace, Consolas, monospace; font-size: 10px; white-space: nowrap; }
+.marker-kind { color: #a2a8b0; font-size: 9px; letter-spacing: .4px; }
+.marker-name { display: block; color: #eeeef0; margin-top: 4px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.marker-comment { display: block; color: #979ca5; margin-top: 3px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.marker-image-icon { color: #a5b8d5; font-size: 15px; line-height: 1; margin-top: 2px; }
+.no-results, .preview-empty { padding: 22px 14px; text-align: center; color: #8d939b; line-height: 1.45; }
+.preview-empty { border-top: 1px solid #35373b; }
+.detail { border-top: 1px solid #3a3c40; }
+.detail-heading { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px 10px; gap: 8px; }
+.detail-time { font-family: ui-monospace, Consolas, monospace; color: #a8bfe1; font-size: 10px; white-space: nowrap; }
+.image-frame { margin: 0 14px; background: #141517; border: 1px solid #414449; border-radius: 5px; overflow: hidden; text-align: center; }
+#image { display: block; width: 100%; height: auto; max-height: 38vh; object-fit: contain; }
+.text-only { margin: 0 14px; padding: 19px 10px; border: 1px dashed #44474c; border-radius: 5px; color: #a4a9b0; text-align: center; }
+.text-only span { color: #686d74; }
+.detail-content { padding: 12px 14px 16px; }
+.detail-content h3 { margin: 0; color: #f2f2f3; font-size: 13px; overflow-wrap: anywhere; }
+.detail-content p { margin: 7px 0 12px; color: #b8bbc1; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.jump-button { border: 1px solid #55677f; border-radius: 5px; padding: 7px 10px; background: #33465e; color: #e3edff; font-weight: 600; }
+.jump-button:hover { background: #405a79; }
+.jump-button span { margin-right: 4px; }
+.status-bar { flex-shrink: 0; display: flex; align-items: flex-start; gap: 7px; padding: 8px 12px; border-top: 1px solid #393b3f; background: #27292c; color: #aeb3ba; font-size: 10px; line-height: 1.4; }
+.status-indicator { flex: 0 0 6px; width: 6px; height: 6px; margin-top: 4px; border-radius: 50%; background: #819cbf; }
+#status { max-height: 56px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { border-radius: 4px; background: #51545a; }
+@media (max-width: 300px) { .section-hint { display: none; } .review-overview, .detail-content { padding-left: 10px; padding-right: 10px; } .search-wrap { margin-left: 10px; margin-right: 10px; } }

@@ -1,9 +1,47 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="panel.css"></head>
-<body><h2>MarkerNote Review</h2>
-<p>Open a review ZIP, then import into the active sequence. Select a note to see its snapshot.</p>
-<button id="open">Open review ZIP</button><input id="file" type="file" accept=".zip" hidden>
-<button id="import" disabled>Import markers</button>
-<p id="status" role="status">No review package loaded.</p>
-<div id="summary"></div><div id="list"></div>
-<div id="detail" hidden><h3 id="title"></h3><p id="note"></p><img id="image" alt="Annotated video frame"><p id="noImage">Text-only marker.</p><button id="jump">Jump to marker</button></div>
-<script src="host.js"></script><script src="panel.js"></script></body></html>
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="panel.css"></head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">M<span>•</span></span><div class="brand-copy"><div class="brand-name">MarkerNote</div><div class="brand-subtitle">REVIEW PANEL</div></div></div>
+      <div class="menu-wrap">
+        <button id="menuToggle" class="icon-button" type="button" aria-label="Review actions" aria-haspopup="true" aria-expanded="false" aria-controls="actionMenu" title="Review actions">⋯</button>
+        <div id="actionMenu" class="action-menu" hidden>
+          <div class="menu-label">REVIEW PACKAGE</div>
+          <button id="open" class="menu-item" type="button"><span class="menu-icon" aria-hidden="true">↗</span><span>Open review ZIP</span></button>
+          <button id="import" class="menu-item" type="button" disabled><span class="menu-icon" aria-hidden="true">↓</span><span>Import markers</span></button>
+        </div>
+        <input id="file" type="file" accept=".zip" hidden>
+      </div>
+    </header>
+    <main class="workspace">
+      <div id="emptyState" class="welcome">
+        <div class="welcome-icon" aria-hidden="true">▧</div>
+        <div class="welcome-title">Your review, in context.</div>
+        <p>Open a MarkerNote review package to see notes and annotated frames alongside your edit.</p>
+        <button id="openEmpty" class="primary-button" type="button">Open review ZIP</button>
+        <div class="welcome-foot">LOCAL FILES · NO UPLOADS</div>
+      </div>
+      <div id="reviewWorkspace" class="review-workspace" hidden>
+        <div class="review-overview">
+          <div class="overview-label">CURRENT REVIEW <span class="local-badge">LOCAL</span></div>
+          <div id="reviewName" class="review-name"></div>
+          <div id="summary" class="review-summary"></div>
+        </div>
+        <div class="list-header"><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to preview</span></div>
+        <div class="search-wrap"><span aria-hidden="true" class="search-icon">⌕</span><input id="search" type="search" aria-label="Search markers" placeholder="Search markers"></div>
+        <div id="list" class="marker-list" aria-label="Review markers"></div>
+        <div id="noResults" class="no-results" hidden>No matching markers.</div>
+        <div id="previewEmpty" class="preview-empty">Select a marker to view its note and frame.</div>
+        <section id="detail" class="detail" hidden>
+          <div class="detail-heading"><div class="section-title">MARKER DETAILS</div><span id="detailTime" class="detail-time"></span></div>
+          <div id="imageFrame" class="image-frame"><img id="image" alt="Annotated video frame"></div>
+          <div id="noImage" class="text-only" hidden>Text-only marker <span>·</span> No annotated frame</div>
+          <div class="detail-content"><h3 id="title"></h3><p id="note"></p><button id="jump" class="jump-button" type="button"><span aria-hidden="true">↗</span> Jump to marker</button></div>
+        </section>
+      </div>
+    </main>
+    <footer class="status-bar"><span class="status-indicator" aria-hidden="true"></span><div id="status" role="status" aria-live="polite">No review package loaded.</div></footer>
+  </div>
+<script src="host.js"></script><script src="panel.js"></script>
+</body></html>

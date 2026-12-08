@@ -1,12 +1,12 @@
 # MarkerNote Review — experimental Premiere panels
 
-These are **development prototypes**, not signed installers. Extract the release ZIP to access the `cep` and `uxp` folders and this guide. They have automated tests with mocked Premiere APIs but have **not been run inside Premiere**, and compatibility with any particular Premiere release, host, project, or OS is not yet confirmed. Back up your project and test on a duplicate sequence first. They do not depend on Markerbox.
+These are **development prototypes**, not signed installers. Extract the release ZIP to access the `cep` and `uxp` folders and this guide. They have automated tests with mocked Premiere APIs and have been reported to work for annotation import in a Premiere installation. Compatibility across Premiere releases, hosts, projects, and operating systems is not yet confirmed. Back up your project and test on a duplicate sequence first. They do not depend on Markerbox.
 
 ## Workflow
 
 1. In MarkerNote, set the sequence frame rate and the timecode corresponding to the beginning of the review video, including any clip offset in the sequence.
 2. Use **M** for a text-only point, **B/N** for a text-only range, or **A** for a point with a captured, annotated frame. Save the notes, then export **Premiere review package (.zip)**. Keep the ZIP for later use and for moving to another computer.
-3. Open the matching Premiere panel below. Open your Premiere project and activate the correct sequence. In the panel choose **Open review ZIP**. Review the file and click **Import markers**.
+3. Open the matching Premiere panel below. Open your Premiere project and activate the correct sequence. In the panel use **Open review ZIP**, then choose **Import markers** from the **⋯** menu. The same menu also lets you open another package.
 4. Click a note in the panel. Annotated notes display the image immediately. **Jump to marker** finds the linked marker in the active sequence and moves the playhead to its current position. Text-only notes display no image.
 
 The panel checks the frame rate and converts the package's absolute frame numbers to positions relative to Premiere's sequence zero point. Make sure the review video corresponds to the right cut and clip position. Verify first, middle, and last markers including a range before relying on the result. Drop-frame, 23.976, 29.97, sequence offsets, and zero points especially require real-host verification.

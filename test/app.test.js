@@ -363,10 +363,12 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   const key = k => d.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   video.currentTime = 10; key('a');
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), false);
+  assert.equal(d.getElementById('markerModal').classList.contains('annotation-mode'), true);
   assert.equal(d.getElementById('mEnd').disabled, true);
   d.getElementById('mTitle').value = 'Visual'; click('saveMarker');
   video.currentTime = 20; key('m');
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);
+  assert.equal(d.getElementById('markerModal').classList.contains('annotation-mode'), false);
   d.getElementById('mTitle').value = 'Plain'; click('saveMarker');
   video.currentTime = 25; key('b'); video.currentTime = 30; key('n');
   assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);

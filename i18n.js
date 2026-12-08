@@ -1,6 +1,9 @@
 // UI translations. Marker data, timecodes and export format tokens stay unchanged.
 window.MarkerNoteI18n = (() => {
   const pairs = [
+    ['Frame annotation','الرسم على الإطار','Sawirka fareemka'],
+    ['Add annotated marker','إضافة علامة مرسومة','Ku dar calaamad sawir leh'],
+    ['Edit annotated marker','تعديل العلامة المرسومة','Wax ka beddel calaamadda sawirka leh'],
     ['✎ Annotate (A)','✎ رسم ملاحظة (A)','✎ Sawir qoraal (A)'],
     ['Add annotated marker (A)','إضافة علامة مرسومة (A)','Ku dar calaamad sawir leh (A)'],
     ['Drawing tool','أداة الرسم','Qalabka sawirka'], ['Arrow','سهم','Fallaar'], ['Box','مربع','Sanduuq'], ['Pen','قلم','Qalin'],

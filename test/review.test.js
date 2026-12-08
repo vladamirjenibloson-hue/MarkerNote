@@ -72,6 +72,39 @@ test('review panel opens annotated image on row click and jumps through host', a
   w.close();
 });
 
+test('compact review menu, search, and import preserve selection and report errors', async () => {
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'), {runScripts:'outside-only'});
+  const w = dom.window, d = w.document; let imports = 0, opens = 0;
+  const bytes = packageZip(manifest([marker('visual', 10, 10, 'images/marker-1.png'), marker('plain', 20, 20)]), {'images/marker-1.png': png});
+  w.MNZip = zip; w.MarkerNoteReview = core;
+  w.MNHost = { open: async () => { opens++; return bytes; }, importMarkers: async () => { imports++; throw Error('wrong sequence'); }, jump: async () => {} };
+  w.eval(fs.readFileSync('premiere/common/panel.js','utf8'));
+  assert.equal(d.getElementById('emptyState').hidden, false);
+  assert.equal(d.getElementById('import').disabled, true);
+  d.getElementById('menuToggle').click();
+  assert.equal(d.getElementById('actionMenu').hidden, false);
+  d.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+  assert.equal(d.getElementById('actionMenu').hidden, true);
+  assert.equal(d.activeElement.id, 'menuToggle');
+  d.getElementById('openEmpty').click(); await new Promise(r => setTimeout(r, 0));
+  assert.equal(opens, 1); assert.equal(d.getElementById('reviewWorkspace').hidden, false);
+  assert.equal(d.getElementById('import').disabled, false);
+  d.querySelector('.marker').click();
+  assert.equal(d.activeElement.classList.contains('selected'), true);
+  const search = d.getElementById('search'); search.value = 'plain'; search.dispatchEvent(new w.Event('input'));
+  assert.equal(d.querySelectorAll('.marker').length, 1);
+  assert.equal(d.getElementById('markerCount').textContent, '1');
+  assert.equal(d.getElementById('image').hidden, false);
+  search.value = 'not found'; search.dispatchEvent(new w.Event('input'));
+  assert.equal(d.getElementById('noResults').hidden, false);
+  d.getElementById('menuToggle').click(); d.getElementById('import').click(); await new Promise(r => setTimeout(r, 0));
+  assert.equal(imports, 1); assert.equal(d.getElementById('actionMenu').hidden, true);
+  assert.match(d.getElementById('status').textContent, /wrong sequence/);
+  assert.equal(d.getElementById('import').disabled, false);
+  w.close();
+});
+
 test('each deployable panel contains current shared validation and UI', () => {
   for (const panel of ['cep','uxp']) {
     for (const name of ['panel.js','panel.css','review-core.js'])

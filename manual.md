@@ -68,7 +68,7 @@ If **Resume playback after saving** is checked and the video was playing before 
 
 Press **A** or click **Annotate (A)** to pause and capture the current frame. Choose **Arrow**, **Box**, or **Pen**, select a color, and draw on the snapshot. Use **Undo drawing** to undo strokes from the current editing session, then add the note and save it. Annotated markers are marked with ✎ in the list; **M** still makes a text-only marker. Previous saved strokes are flattened, so they cannot be individually undone when editing later. The annotated point's time is locked to its captured image; create a new annotated marker to capture a different frame.
 
-To send the notes and pictures to the experimental Premiere panel, choose **Premiere review package (.zip)** under Export. It includes the markers, a Markerbox TSV fallback, and images only for annotated points. Images are private frame snapshots; the ZIP does not contain the video. See the [Premiere panel setup](premiere/README.md) for installation, limitations and the untested-host warning. Browser storage can fill up quickly; save a JSON backup and consider the desktop app or a project folder.
+To send the notes and pictures to the experimental Premiere panel, choose **Premiere review package (.zip)** under Export. It includes the markers, a Markerbox TSV fallback, and images only for annotated points. Images are private frame snapshots; the ZIP does not contain the video. See the [Premiere panel setup](premiere/README.md) for installation, limitations and the compatibility-testing warning. Browser storage can fill up quickly; save a JSON backup and consider the desktop app or a project folder.
 
 ### Mark a range
 

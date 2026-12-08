@@ -437,9 +437,25 @@
     padding: 18px;
     box-shadow: 0 22px 70px rgba(0,0,0,.55);
   }
-  .annotation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
-  #annotationCanvas { display: block; width: 100%; height: auto; background: #161616; touch-action: none; cursor: crosshair; }
-  #annotationSection { margin-bottom: 10px; }
+  .annotation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .annotation-tools label, .annotation-toolbar-title { color: var(--muted); font-size: 12px; }
+  .annotation-toolbar-title { font-weight: 650; color: var(--text); margin-right: auto; }
+  .annotation-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+  #annotationColor { width: 34px; height: 30px; padding: 2px; cursor: pointer; }
+  .annotation-stage { display: flex; align-items: center; justify-content: center; background: #11141b; border: 1px solid var(--line); border-top: 0; padding: 12px; min-height: 160px; }
+  #annotationCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 61vh; background: #161616; touch-action: none; cursor: crosshair; }
+  .annotation-hint { margin: 8px 0 0; }
+  #annotationSection { min-width: 0; }
+  #markerModal.annotation-mode { width: min(1320px, 96vw); }
+  #markerModal.annotation-mode .marker-modal-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 20px; align-items: start; }
+  #markerModal.annotation-mode .marker-fields { padding: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+  #markerModal.annotation-mode .marker-fields .row { flex-direction: column; gap: 0; }
+  #markerModal.annotation-mode #mNote { min-height: 120px; }
+  @media (max-width: 820px) {
+    #markerModal.annotation-mode .marker-modal-content { grid-template-columns: 1fr; }
+    #annotationCanvas { max-height: 50vh; }
+    #markerModal.annotation-mode .marker-fields .row { flex-direction: row; gap: 10px; }
+  }
   .modal h3 { margin: 0 0 3px; font-size: 16px; }
   .modal .sub { color: var(--accent2); font-size: 12px; margin-bottom: 13px; }
   .modal label.field { margin-bottom: 10px; }
@@ -640,56 +656,52 @@
       <span class="hint">Match the fps of your Premiere sequence.</span>
     </div>
     <div id="modalBackdrop" class="modal-backdrop hidden">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <h3 id="modalTitle">Add marker</h3>
-    <div class="sub mono" id="modalTc">00:00:00:00</div>
-    <div class="row">
-      <label class="field">Start timecode
-        <input id="mStart" class="mono" type="text" spellcheck="false">
-      </label>
-      <label class="field">End timecode (optional)
-        <input id="mEnd" class="mono" type="text" spellcheck="false" placeholder="Point marker">
-      </label>
+  <div class="modal" id="markerModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="marker-modal-heading">
+      <div><h3 id="modalTitle">Add marker</h3><div class="sub mono" id="modalTc">00:00:00:00</div></div>
     </div>
-    <div id="annotationSection" class="hidden">
-      <div class="annotation-tools">
-        <label for="annotationTool">Drawing tool</label>
-        <select id="annotationTool"><option value="arrow">Arrow</option><option value="box">Box</option><option value="pen">Pen</option></select>
-        <label for="annotationColor">Color</label><input id="annotationColor" type="color" value="#ff3535">
-        <button id="annotationUndo" type="button">Undo drawing</button>
+    <div class="marker-modal-content">
+      <div id="annotationSection" class="hidden">
+        <div class="annotation-toolbar">
+          <div class="annotation-toolbar-title">Frame annotation</div>
+          <div class="annotation-tools">
+            <label for="annotationTool">Drawing tool</label>
+            <select id="annotationTool"><option value="arrow">Arrow</option><option value="box">Box</option><option value="pen">Pen</option></select>
+            <label for="annotationColor">Color</label><input id="annotationColor" type="color" value="#ff3535">
+            <button id="annotationUndo" type="button">Undo drawing</button>
+          </div>
+        </div>
+        <div class="annotation-stage"><canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas></div>
+        <p class="hint annotation-hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
       </div>
-      <canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas>
-      <p class="hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
+      <div class="marker-fields">
+        <div class="row">
+          <label class="field">Start timecode
+            <input id="mStart" class="mono" type="text" spellcheck="false">
+          </label>
+          <label class="field">End timecode (optional)
+            <input id="mEnd" class="mono" type="text" spellcheck="false" placeholder="Point marker">
+          </label>
+        </div>
+        <label class="field">Title (optional)
+          <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
+        </label>
+        <label class="field">Note
+          <textarea id="mNote" placeholder="What happens here? What needs fixing?"></textarea>
+        </label>
+        <div class="row">
+          <label class="field">Marker color
+            <select id="mColor">
+              <option value="0">Green</option><option value="1">Red</option><option value="2">Purple</option><option value="3">Orange</option><option value="4" selected>Yellow</option><option value="5">White</option><option value="6">Blue</option><option value="7">Cyan</option>
+            </select>
+          </label>
+          <label class="field">Marker type
+            <select id="mType"><option value="Comment">Comment</option><option value="Chapter">Chapter</option><option value="Segmentation">Segmentation</option><option value="Web Link">Web Link</option></select>
+          </label>
+        </div>
+        <label class="check"><input id="mResume" type="checkbox" checked> Resume playback after saving</label>
+      </div>
     </div>
-    <label class="field">Title (optional)
-      <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
-    </label>
-    <label class="field">Note
-      <textarea id="mNote" placeholder="What happens here? What needs fixing?"></textarea>
-    </label>
-    <div class="row">
-      <label class="field">Marker color
-        <select id="mColor">
-          <option value="0">Green</option>
-          <option value="1">Red</option>
-          <option value="2">Purple</option>
-          <option value="3">Orange</option>
-          <option value="4" selected>Yellow</option>
-          <option value="5">White</option>
-          <option value="6">Blue</option>
-          <option value="7">Cyan</option>
-        </select>
-      </label>
-      <label class="field">Marker type
-        <select id="mType">
-          <option value="Comment">Comment</option>
-          <option value="Chapter">Chapter</option>
-          <option value="Segmentation">Segmentation</option>
-          <option value="Web Link">Web Link</option>
-        </select>
-      </label>
-    </div>
-    <label class="check"><input id="mResume" type="checkbox" checked> Resume playback after saving</label>
     <div class="modal-actions">
       <span class="hint">Enter saves · Shift+Enter new line · Esc cancels</span>
       <div class="spacer"></div>
@@ -1936,7 +1948,10 @@
     }
     const endTime = range ? range.end : marker && marker.endTime;
     const annotationSection = $("#annotationSection");
-    annotationSection.classList.toggle("hidden", !snapshot && !(marker && marker.annotation));
+    const annotated = !!snapshot || !!(marker && marker.annotation);
+    annotationSection.classList.toggle("hidden", !annotated);
+    $("#markerModal").classList.toggle("annotation-mode", annotated);
+    if (annotated) $("#modalTitle").textContent = t(marker ? "Edit annotated marker" : "Add annotated marker");
     $("#mStart").disabled = !!snapshot || !!(marker && marker.annotation);
     $("#mEnd").disabled = !!snapshot || !!(marker && marker.annotation);
     if (snapshot) {
