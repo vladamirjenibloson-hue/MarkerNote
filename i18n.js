@@ -1,6 +1,12 @@
 // UI translations. Marker data, timecodes and export format tokens stay unchanged.
 window.MarkerNoteI18n = (() => {
   const pairs = [
+    ['Line','خط','Xariiq'], ['Ellipse','شكل بيضاوي','Qaab ukun'], ['Highlighter','تمييز','Muujiye'], ['Text','نص','Qoraal'], ['Number','رقم','Lambar'],
+    ['Move selected layer','تحريك الطبقة المحددة','Dhaqaaji lakabka la doortay'], ['Custom color','لون مخصص','Midab gaar ah'], ['Text / number','نص / رقم','Qoraal / lambar'],
+    ['Annotation layers','طبقات الرسم','Lakabyada sawirka'], ['No editable layers yet.','لا توجد طبقات قابلة للتعديل بعد.','Weli ma jiraan lakabyo la tafatiri karo.'],
+    ['Earlier drawings are flattened into the frame and cannot be edited separately.','الرسومات السابقة مدمجة في الإطار ولا يمكن تعديلها بشكل منفصل.','Sawirradii hore waxay ku dhex jiraan fareemka si gaar ahna looma tafatiri karo.'],
+    ['Layer color','لون الطبقة','Midabka lakabka'], ['Apply changes','تطبيق التغييرات','Hir geli isbeddellada'], ['Delete layer','حذف الطبقة','Tirtir lakabka'],
+    ['Enter a text label first','أدخل النص أولاً','Marka hore geli qoraal'],
     ['Frame annotation','الرسم على الإطار','Sawirka fareemka'],
     ['Add annotated marker','إضافة علامة مرسومة','Ku dar calaamad sawir leh'],
     ['Edit annotated marker','تعديل العلامة المرسومة','Wax ka beddel calaamadda sawirka leh'],

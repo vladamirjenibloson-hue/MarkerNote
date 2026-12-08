@@ -445,6 +445,18 @@
   .annotation-stage { display: flex; align-items: center; justify-content: center; background: #11141b; border: 1px solid var(--line); border-top: 0; padding: 12px; min-height: 160px; }
   #annotationCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 61vh; background: #161616; touch-action: none; cursor: crosshair; }
   .annotation-hint { margin: 8px 0 0; }
+  .annotation-palette { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .annotation-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line); border-radius: 50%; }
+  .annotation-swatch:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .annotation-layers { margin-top: 12px; padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+  .annotation-layers h4 { margin: 0 0 8px; }
+  .layer-list { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
+  .layer-row { display: flex; gap: 5px; align-items: center; }
+  .layer-row button:first-child { text-align: left; flex: 1; min-width: 0; }
+  .layer-row button[aria-pressed="true"] { border-color: var(--accent2); }
+  .layer-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .layer-edit input[type=text] { min-width: 120px; flex: 1; }
+
   #annotationSection { min-width: 0; }
   #markerModal.annotation-mode { width: min(1320px, 96vw); }
   #markerModal.annotation-mode .marker-modal-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 20px; align-items: start; }
@@ -666,13 +678,25 @@
           <div class="annotation-toolbar-title">Frame annotation</div>
           <div class="annotation-tools">
             <label for="annotationTool">Drawing tool</label>
-            <select id="annotationTool"><option value="arrow">Arrow</option><option value="box">Box</option><option value="pen">Pen</option></select>
-            <label for="annotationColor">Color</label><input id="annotationColor" type="color" value="#ff3535">
+            <select id="annotationTool"><option value="arrow">Arrow</option><option value="line">Line</option><option value="box">Box</option><option value="ellipse">Ellipse</option><option value="pen">Pen</option><option value="highlight">Highlighter</option><option value="text">Text</option><option value="number">Number</option><option value="move">Move selected layer</option></select>
+            <div class="annotation-palette" aria-label="Standard colors">
+              <button type="button" class="annotation-swatch" data-color="#ff3535" style="background:#ff3535" aria-label="Red"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffb800" style="background:#ffb800" aria-label="Orange"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffe600" style="background:#ffe600" aria-label="Yellow"></button>
+              <button type="button" class="annotation-swatch" data-color="#30c466" style="background:#30c466" aria-label="Green"></button>
+              <button type="button" class="annotation-swatch" data-color="#3598ff" style="background:#3598ff" aria-label="Blue"></button>
+              <button type="button" class="annotation-swatch" data-color="#ffffff" style="background:#fff" aria-label="White"></button>
+              <button type="button" class="annotation-swatch" data-color="#000000" style="background:#000" aria-label="Black"></button>
+            </div><label for="annotationColor">Custom color</label><input id="annotationColor" type="color" value="#ff3535">
+            <label for="annotationText">Text / number</label><input id="annotationText" type="text" maxlength="160" placeholder="Label">
             <button id="annotationUndo" type="button">Undo drawing</button>
           </div>
         </div>
         <div class="annotation-stage"><canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas></div>
         <p class="hint annotation-hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
+        <div class="annotation-layers"><h4>Annotation layers</h4><div id="layerList" class="layer-list"></div><p id="layerEmpty" class="hint">No editable layers yet.</p><p id="layerLegacy" class="hint hidden">Earlier drawings are flattened into the frame and cannot be edited separately.</p>
+          <div id="layerEdit" class="layer-edit hidden"><label for="layerColor">Layer color</label><input id="layerColor" type="color"><input id="layerText" type="text" maxlength="160" aria-label="Layer text" placeholder="Layer text"><button id="layerApply" type="button">Apply changes</button><button id="layerDelete" type="button">Delete layer</button></div>
+        </div>
       </div>
       <div class="marker-fields">
         <div class="row">
@@ -989,6 +1013,7 @@
   let annotationBase = null;
   let annotationStrokes = [];
   let annotationDrawing = null;
+  let annotationSelected = -1, annotationMove = null, annotationLegacy = false;
   let wasPlaying = false;
   let toastTimer = null;
 
@@ -1714,6 +1739,7 @@
       time: +m.time,
       endTime: m.endTime != null && Number.isFinite(+m.endTime) && +m.endTime > +m.time ? +m.endTime : null,
       annotation: !m.endTime && typeof m.annotation === "string" && /^data:image\/png;base64,/.test(m.annotation) ? m.annotation : null,
+      annotationData: !m.endTime && m.annotationData && typeof m.annotationData.base === "string" && /^data:image\/png;base64,/.test(m.annotationData.base) && Array.isArray(m.annotationData.layers) ? m.annotationData : null,
       title: String(m.title || ""),
       note: String(m.note || ""),
       color: clamp(+m.color || 0, 0, 7),
@@ -1885,24 +1911,40 @@
   function paintAnnotation() {
     const canvas = $("#annotationCanvas"), ctx = canvas.getContext("2d");
     if (!annotationBase || !ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(annotationBase, 0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(annotationBase, 0, 0, canvas.width, canvas.height);
     for (const stroke of annotationStrokes.concat(annotationDrawing ? [annotationDrawing] : [])) {
-      if (!stroke.points.length) continue;
-      ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
-      ctx.lineWidth = Math.max(3, canvas.width / 250); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (!stroke.points || !stroke.points.length) continue;
       const first = stroke.points[0], last = stroke.points[stroke.points.length - 1];
+      ctx.save(); ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
+      ctx.lineWidth = Math.max(3, canvas.width / 250); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (stroke.tool === "highlight") { ctx.globalAlpha = .35; ctx.lineWidth *= 5; }
       ctx.beginPath();
       if (stroke.tool === "box") ctx.rect(first.x, first.y, last.x - first.x, last.y - first.y);
-      else { ctx.moveTo(first.x, first.y); if (stroke.tool === "pen") stroke.points.forEach(p => ctx.lineTo(p.x, p.y)); else ctx.lineTo(last.x, last.y); }
-      ctx.stroke();
+      else if (stroke.tool === "ellipse") ctx.ellipse((first.x + last.x) / 2, (first.y + last.y) / 2, Math.abs(last.x - first.x) / 2, Math.abs(last.y - first.y) / 2, 0, 0, 2 * Math.PI);
+      else if (stroke.tool === "text" || stroke.tool === "number") {
+        ctx.font = "bold " + Math.max(18, Math.round(canvas.width / 35)) + "px sans-serif";
+        if (stroke.tool === "number") { ctx.arc(first.x, first.y, Math.max(14, canvas.width / 55), 0, 2 * Math.PI); ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; }
+        ctx.fillText(stroke.text || "", first.x, first.y);
+      } else { ctx.moveTo(first.x, first.y); if (stroke.tool === "pen" || stroke.tool === "highlight") stroke.points.forEach(p => ctx.lineTo(p.x, p.y)); else ctx.lineTo(last.x, last.y); }
+      if (stroke.tool !== "text" && stroke.tool !== "number") ctx.stroke();
       if (stroke.tool === "arrow" && (first.x !== last.x || first.y !== last.y)) {
         const angle = Math.atan2(last.y - first.y, last.x - first.x), size = Math.max(15, canvas.width / 45);
-        ctx.beginPath(); ctx.moveTo(last.x, last.y);
-        ctx.lineTo(last.x - size * Math.cos(angle - .5), last.y - size * Math.sin(angle - .5));
-        ctx.lineTo(last.x - size * Math.cos(angle + .5), last.y - size * Math.sin(angle + .5)); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - size * Math.cos(angle - .5), last.y - size * Math.sin(angle - .5)); ctx.lineTo(last.x - size * Math.cos(angle + .5), last.y - size * Math.sin(angle + .5)); ctx.closePath(); ctx.fill();
       }
+      ctx.restore();
     }
+  }
+  function renderAnnotationLayers() {
+    const list = $("#layerList"); list.textContent = "";
+    $("#layerEmpty").classList.toggle("hidden", annotationStrokes.length > 0);
+    $("#layerLegacy").classList.toggle("hidden", !annotationLegacy);
+    $("#layerEdit").classList.toggle("hidden", annotationSelected < 0 || !annotationStrokes[annotationSelected]);
+    annotationStrokes.forEach((layer, i) => {
+      const row = document.createElement("div"), button = document.createElement("button"); row.className = "layer-row"; button.type = "button";
+      button.textContent = (i + 1) + ". " + layer.tool + (layer.text ? " — " + layer.text : ""); button.setAttribute("aria-pressed", String(i === annotationSelected));
+      button.addEventListener("click", () => { annotationSelected = i; $("#layerColor").value = layer.color; $("#layerText").value = layer.text || ""; renderAnnotationLayers(); });
+      row.appendChild(button); list.appendChild(row);
+    });
   }
 
   function captureAnnotation() {
@@ -1927,7 +1969,9 @@
     dialogMode = marker ? "edit" : "new";
     editingId = marker ? marker.id : null;
     dialogFromRange = !!range;
-    annotationBase = snapshot || null; annotationStrokes = []; annotationDrawing = null;
+    annotationBase = snapshot || null; annotationStrokes = []; annotationDrawing = null; annotationSelected = -1; annotationMove = null; annotationLegacy = !!(marker && marker.annotation && (!marker.annotationData || marker.annotationData.legacy));
+    if (marker && marker.annotationData) annotationStrokes = JSON.parse(JSON.stringify(marker.annotationData.layers));
+    renderAnnotationLayers();
     if (!marker) {
       wasPlaying = !video.paused;
       video.pause();
@@ -1959,7 +2003,7 @@
     } else if (marker && marker.annotation) {
       const image = new Image();
       image.onload = () => { if (!modalBackdrop.classList.contains("hidden") && editingId === marker.id) { annotationBase = image; const canvas = $("#annotationCanvas"); canvas.width = image.width; canvas.height = image.height; paintAnnotation(); } };
-      image.src = marker.annotation;
+      image.src = marker.annotationData ? marker.annotationData.base : marker.annotation;
     }
     $("#mStart").value = tcAt(dialogTime);
     $("#mEnd").value = endTime != null ? tcAt(endTime) : "";
@@ -1990,10 +2034,15 @@
       toast("Enter valid timecodes within the video; range end must be after start");
       return;
     }
-    let annotation = null;
+    let annotation = null, annotationData = null;
     if (!$("#annotationSection").classList.contains("hidden")) {
       if (!annotationBase) { toast("Wait for the annotation image to load"); return; }
-      try { annotation = $("#annotationCanvas").toDataURL("image/png"); }
+      try {
+        annotation = $("#annotationCanvas").toDataURL("image/png");
+        const baseCanvas = document.createElement("canvas"); baseCanvas.width = $("#annotationCanvas").width; baseCanvas.height = $("#annotationCanvas").height;
+        baseCanvas.getContext("2d").drawImage(annotationBase, 0, 0, baseCanvas.width, baseCanvas.height);
+        annotationData = { base: baseCanvas.toDataURL("image/png"), layers: JSON.parse(JSON.stringify(annotationStrokes)), legacy: annotationLegacy };
+      }
       catch (e) { toast("Could not save the annotation image"); return; }
     }
     const start = (startFrame - offsetFrames) / info.actual;
@@ -2004,6 +2053,7 @@
         marker.time = start;
         marker.endTime = end;
         marker.annotation = annotation;
+        marker.annotationData = annotationData;
         marker.title = title;
         marker.note = note;
         marker.color = +mColor.value;
@@ -2017,6 +2067,7 @@
         time: start,
         endTime: end,
         annotation,
+        annotationData,
         title,
         note,
         color: +mColor.value,
@@ -2779,13 +2830,25 @@
   }
   annotationCanvas.addEventListener("pointerdown", (e) => {
     if (!annotationBase || e.button !== 0) return;
-    e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId);
-    annotationDrawing = { tool: $("#annotationTool").value, color: $("#annotationColor").value, points: [annotationPoint(e)] }; paintAnnotation();
+    const point = annotationPoint(e), tool = $("#annotationTool").value;
+    if (tool === "move") { if (annotationSelected < 0) return; annotationMove = point; }
+    else {
+      const text = $("#annotationText").value.trim();
+      if (tool === "text" && !text) { toast("Enter a text label first"); return; }
+      annotationDrawing = { tool, color: $("#annotationColor").value, text: tool === "number" ? (text || String(annotationStrokes.filter(s => s.tool === "number").length + 1)) : text, points: [point] };
+    }
+    e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId); paintAnnotation();
   });
-  annotationCanvas.addEventListener("pointermove", (e) => { if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); });
-  annotationCanvas.addEventListener("pointerup", (e) => { if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationDrawing = null; paintAnnotation(); });
-  annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; paintAnnotation(); });
-  $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); paintAnnotation(); });
+  annotationCanvas.addEventListener("pointermove", (e) => {
+    if (annotationMove && annotationStrokes[annotationSelected]) { const p = annotationPoint(e), dx = p.x - annotationMove.x, dy = p.y - annotationMove.y; annotationStrokes[annotationSelected].points.forEach(q => { q.x += dx; q.y += dy; }); annotationMove = p; paintAnnotation(); }
+    else if (annotationDrawing) { annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); }
+  });
+  annotationCanvas.addEventListener("pointerup", (e) => { if (annotationMove) { annotationMove = null; return; } if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationSelected = annotationStrokes.length - 1; $("#layerColor").value = annotationDrawing.color; $("#layerText").value = annotationDrawing.text || ""; annotationDrawing = null; paintAnnotation(); renderAnnotationLayers(); });
+  annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; annotationMove = null; paintAnnotation(); });
+  $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
+  document.querySelectorAll(".annotation-swatch").forEach(button => button.addEventListener("click", () => { $("#annotationColor").value = button.dataset.color; }));
+  $("#layerApply").addEventListener("click", () => { const layer = annotationStrokes[annotationSelected]; if (!layer) return; layer.color = $("#layerColor").value; if (layer.tool === "text" || layer.tool === "number") layer.text = $("#layerText").value.trim(); paintAnnotation(); renderAnnotationLayers(); });
+  $("#layerDelete").addEventListener("click", () => { if (annotationSelected < 0) return; annotationStrokes.splice(annotationSelected, 1); annotationSelected = -1; paintAnnotation(); renderAnnotationLayers(); });
   $("#annotateBtn").addEventListener("click", captureAnnotation);
   $("#rangeStartBtn").addEventListener("click", setRangeStart);
   $("#rangeEndBtn").addEventListener("click", setRangeEnd);

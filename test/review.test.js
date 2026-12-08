@@ -126,3 +126,99 @@ test('Premiere release ZIP contains both self-contained panels and setup guide',
     }
   } finally { fs.rmSync(dir, { recursive:true, force:true }); }
 });
+
+test('review cache restores done state, images fold, and deletion checks binding and persists removals', async () => {
+  const { JSDOM } = require('jsdom');
+  let saved = null, deletes = [], binding = {project:'p',sequence:'s'};
+  const host = {
+    saveCache: async data => { saved = {bytes: data.bytes, state: JSON.parse(JSON.stringify(data.state))}; },
+    loadCache: async () => saved,
+    context: async () => ({...binding}),
+    importMarkers: async () => 'Imported',
+    deleteMarker: async (expected, item) => { if (expected.project !== binding.project || expected.sequence !== binding.sequence) throw Error('Active project or sequence changed'); deletes.push(item.id); },
+    jump: async () => {}, open: async () => null
+  };
+  const make = async () => {
+    const dom = new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'), {runScripts:'outside-only'}), w = dom.window;
+    w.MNZip = zip; w.MarkerNoteReview = core; w.MNHost = host; w.confirm = () => true;
+    w.eval(fs.readFileSync('premiere/common/panel.js','utf8')); await new Promise(r => setTimeout(r, 5)); return w;
+  };
+  let w = await make(), d = w.document;
+  const bytes = packageZip(manifest([marker('visual', 10, 10, 'images/marker-1.png'), marker('plain', 20, 20)]), {'images/marker-1.png': png});
+  await w.MNLoadReview(bytes); d.getElementById('import').click(); await new Promise(r => setTimeout(r, 5));
+  d.querySelector('.marker').click(); d.getElementById('foldImage').click(); assert.equal(d.getElementById('image').hidden, true);
+  d.getElementById('foldImage').click(); assert.equal(d.getElementById('image').hidden, false);
+  d.getElementById('done').click(); await new Promise(r => setTimeout(r, 5)); assert.equal(saved.state.done.visual, true); w.close();
+  w = await make(); d = w.document; assert.equal(d.querySelectorAll('.marker').length, 2); assert.ok(d.querySelector('.marker.done'));
+  binding.sequence = 'other'; d.getElementById('deleteDone').click(); await new Promise(r => setTimeout(r, 5));
+  assert.equal(deletes.length, 0); assert.match(d.getElementById('status').textContent, /sequence changed/);
+  binding.sequence = 's'; d.getElementById('deleteDone').click(); await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(deletes, ['visual']); assert.equal(d.querySelectorAll('.marker').length, 1); assert.equal(saved.state.deleted.visual, true); w.close();
+  w = await make(); assert.equal(w.document.querySelectorAll('.marker').length, 1); w.close();
+});
+
+test('CEP deletion is limited to exactly one tagged marker in the bound project and sequence', () => {
+  const items = [{comments:'hello\n[MarkerNote:id1]'}, {comments:'untagged'}];
+  const group = { getFirstMarker:()=>items[0]||null, getNextMarker:m=>items[items.indexOf(m)+1]||null, deleteMarker:m=>items.splice(items.indexOf(m),1) };
+  const sequence = { sequenceID:'s', markers:group };
+  const context = { app:{project:{documentID:'p', activeSequence:sequence}} };
+  vm.runInNewContext(fs.readFileSync('premiere/cep/jsx/host.jsx','utf8'),context);
+  assert.match(context.MN_delete('other','s','id1'), /ERROR/); assert.equal(items.length,2);
+  items.push({comments:'[MarkerNote:id1]'}); assert.match(context.MN_delete('p','s','id1'),/exactly one/); assert.equal(items.length,3);
+  items.pop(); assert.equal(context.MN_delete('p','s','id1'),'OK'); assert.equal(items.length,1); assert.equal(items[0].comments,'untagged');
+});
+
+test('UXP deletion checks the bound sequence and executes a locked action', async () => {
+  let items = [{ getComments:()=> '[MarkerNote:id1]' }], locked = false;
+  const sequence = {guid:'s'};
+  const group = {getMarkers:()=>items, createRemoveMarkerAction:m=>{ assert.equal(locked,true); return () => {items=items.filter(x=>x!==m);}; }};
+  const project = {guid:'p',getActiveSequence:async()=>sequence,lockedAccess:fn=>{locked=true;try{fn();}finally{locked=false;}},executeTransaction:fn=>{const actions=[];fn({addAction:a=>actions.push(a)});actions.forEach(a=>a());return true;}};
+  const ppro={Project:{getActiveProject:async()=>project},Markers:{getMarkers:async()=>group},TickTime:{}};
+  const window={}; vm.runInNewContext(fs.readFileSync('premiere/uxp/host.js','utf8'),{window,require:n=>n==='premierepro'?ppro:n==='uxp'?{}:n==='./review-core.js'?core:zip,console});
+  await assert.rejects(window.MNHost.deleteMarker({project:'p',sequence:'wrong'},{id:'id1'}),/sequence changed/); assert.equal(items.length,1);
+  await window.MNHost.deleteMarker({project:'p',sequence:'s'},{id:'id1'}); assert.equal(items.length,0);
+  await assert.rejects(window.MNHost.deleteMarker({project:'p',sequence:'s'},{id:'id1'}),/exactly one/);
+});
+
+test('panel adds at playhead and edits linked notes, restoring local changes', async () => {
+  const { JSDOM } = require('jsdom'); let saved = null, updates = [], added = [];
+  const host = { saveCache:async data=>{saved={bytes:data.bytes,state:JSON.parse(JSON.stringify(data.state))};},loadCache:async()=>saved,
+    context:async()=>({project:'p',sequence:'s'}),importMarkers:async()=> 'Imported',
+    addAtPlayhead:async(b,m,fps)=>{added.push({b,m:{...m},fps});return 250;}, updateMarker:async(b,m,name,comment)=>{updates.push({id:m.id,name,comment});}, jump:async()=>{} };
+  async function make() {const w=new JSDOM(fs.readFileSync('premiere/common/index.html','utf8'),{runScripts:'outside-only'}).window; w.MNZip=zip;w.MarkerNoteReview=core;w.MNHost=host;w.confirm=()=>true;w.eval(fs.readFileSync('premiere/common/panel.js','utf8'));await new Promise(r=>setTimeout(r,5));return w;}
+  let w=await make(), d=w.document; await w.MNLoadReview(packageZip(manifest([marker('old',10,10)])));
+  d.getElementById('import').click(); await new Promise(r=>setTimeout(r,5));
+  d.getElementById('addMarker').click(); d.getElementById('formName').value='New point';d.getElementById('formComment').value='More work';
+  d.getElementById('markerForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})); await new Promise(r=>setTimeout(r,5));
+  assert.equal(added.length,1); assert.equal(d.querySelectorAll('.marker').length,2); assert.equal(saved.state.added[0].timecode,'00:00:10:00');
+  d.getElementById('editMarker').click(); d.getElementById('formName').value='Changed';
+  d.getElementById('markerForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})); await new Promise(r=>setTimeout(r,5));
+  assert.equal(updates[0].name,'Changed'); assert.equal(d.getElementById('title').textContent,'Changed'); w.close();
+  w=await make(); assert.equal(w.document.querySelectorAll('.marker').length,2); assert.match(w.document.getElementById('list').textContent,/Changed/); w.close();
+});
+
+test('CEP adds at playhead, checks collisions, and updates only bound linked markers', () => {
+  const items=[];
+  const group={getFirstMarker:()=>items[0]||null,getNextMarker:m=>items[items.indexOf(m)+1]||null,createMarker:t=>{const m={start:{seconds:t},setColorByIndex(){},setTypeAsComment(){}};items.push(m);return m;}};
+  const seq={sequenceID:'s',zeroPoint:String(3600*254016000000),timebase:String(254016000000/25),markers:group,getPlayerPosition:()=>({seconds:10})};
+  const context={app:{project:{documentID:'p',activeSequence:seq}}}; vm.runInNewContext(fs.readFileSync('premiere/cep/jsx/host.jsx','utf8'),context);
+  const m=marker('id1',0,0);assert.equal(context.MN_add_at_playhead('p','s',m,25),'OK|90250');
+  assert.match(context.MN_add_at_playhead('p','s',marker('other',0,0),25),/already exists/);
+  assert.match(context.MN_update('wrong','s','id1','x','y'),/sequence changed/);
+  assert.equal(context.MN_update('p','s','id1','Updated','New comment'),'OK');assert.equal(items[0].name,'Updated');assert.match(items[0].comments,/New comment\n\[MarkerNote:id1\]/);
+});
+
+test('UXP adds at playhead and edits within locked transactions with binding and collision checks', async () => {
+  let items=[],locked=false;
+  const seq={guid:'s',getTimebase:async()=>String(254016000000/25),getZeroPoint:async()=>({seconds:3600}),getPlayerPosition:async()=>({seconds:10})};
+  const makeMarker=(name,start,comments)=>({name,start,comments,getStart(){return this.start},getComments(){return this.comments},createSetColorByIndexAction(){assert.equal(locked,true);return ()=>{}},createSetNameAction(value){assert.equal(locked,true);return ()=>{this.name=value}},createSetCommentsAction(value){assert.equal(locked,true);return ()=>{this.comments=value}}});
+  const group={getMarkers:()=>items,createAddMarkerAction:(name,type,start,duration,comments)=>{assert.equal(locked,true);return ()=>items.push(makeMarker(name,start,comments));}};
+  const project={guid:'p',getActiveSequence:async()=>seq,lockedAccess:fn=>{locked=true;try{fn()}finally{locked=false}},executeTransaction:fn=>{const actions=[];fn({addAction:a=>actions.push(a)});actions.forEach(a=>a());return true}};
+  const ppro={Project:{getActiveProject:async()=>project},Markers:{getMarkers:async()=>group},TickTime:{createWithSeconds:seconds=>({seconds})}};
+  const window={};vm.runInNewContext(fs.readFileSync('premiere/uxp/host.js','utf8'),{window,require:n=>n==='premierepro'?ppro:n==='uxp'?{}:n==='./review-core.js'?core:zip,console});
+  const m=marker('id1',0,0), binding={project:'p',sequence:'s'};
+  await assert.rejects(window.MNHost.addAtPlayhead({project:'wrong',sequence:'s'},m,25),/sequence changed/);
+  assert.equal(await window.MNHost.addAtPlayhead(binding,m,25),90250);
+  await assert.rejects(window.MNHost.addAtPlayhead(binding,marker('other',0,0),25),/already exists/);
+  await window.MNHost.updateMarker(binding,m,'Changed','New');assert.equal(items[0].name,'Changed');assert.equal(items[0].comments,'New\n[MarkerNote:id1]');
+});

@@ -9,12 +9,29 @@
       else resolve(result);
     });
   });
+  function cache(mode, value) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('MarkerNoteReviewCache', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('state');
+      request.onerror = () => reject(request.error || Error('Cache unavailable'));
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction('state', mode === 'save' ? 'readwrite' : 'readonly');
+        const operation = mode === 'save' ? tx.objectStore('state').put(value, 'last') : tx.objectStore('state').get('last');
+        tx.oncomplete = () => { db.close(); resolve(operation.result); }; tx.onerror = () => { db.close(); reject(tx.error || Error('Cache unavailable')); };
+      };
+    });
+  }
   window.MNHost = {
+    saveCache: value => cache('save', value), loadCache: () => cache('load'),
     open: () => new Promise(resolve => {
       const input = document.getElementById('file'); input.value = '';
       input.onchange = () => { const file = input.files[0]; if (!file) return resolve(null); const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsArrayBuffer(file); };
       input.click();
     }),
+    context: async () => { const parts = (await bridge('MN_context', [])).split('|'); return { project: parts[1], sequence: parts[2] }; },
+    deleteMarker: async (binding, item) => { await bridge('MN_delete', [binding.project, binding.sequence, item.id]); },
+    updateMarker: async (binding, item, name, comment) => { await bridge('MN_update', [binding.project, binding.sequence, item.id, name, comment]); },
+    addAtPlayhead: async (binding, item, fps) => { const result = await bridge('MN_add_at_playhead', [binding.project, binding.sequence, item, fps]); return Number(result.split('|')[1]); },
     importMarkers: async (manifest, status) => {
       const info = (await bridge('MN_info', [])).split('|');
       const sequenceId = info[1], zero = Number(info[2]) / 254016000000, fps = 254016000000 / Number(info[3]);

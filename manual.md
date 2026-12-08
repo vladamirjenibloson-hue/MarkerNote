@@ -156,3 +156,7 @@ The desktop app remembers the video path; it does not copy the video into the pr
 | Marker times do not match Premiere | Check the sequence frame rate, start timecode, and the clip's position in the sequence before exporting. |
 | CSV re-import fails in Markerbox on a Mac | Try **Copy for Markerbox** and paste into its text area instead. |
 | A desktop build displays a security warning | The test builds are unsigned; only open files from a source you trust. |
+
+### Annotation layers (development version)
+
+Press **A** to capture an annotated point. Choose a tool (arrow, line, box, ellipse, pen, highlighter, text or number), a standard color or a custom color, and draw on the frame. Text/number uses the label field. Select a layer to change its color or text, delete it, or choose **Move selected layer** and drag on the canvas. Newly created layers and the original frame are saved in the project and JSON backups; the review ZIP still contains a flattened PNG. Older annotations were saved as flattened images: their original drawings cannot be separated, although new editable layers can be added on top. Layered frames increase project size; retain backups and watch available storage.

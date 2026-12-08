@@ -354,7 +354,7 @@ test('JSON round-trip retains ranges, legacy markers and rejects invalid drop-fr
 test('A captures a point annotation while M and B/N remain text-only, and ZIP contains only annotated images', async () => {
   const w = setup(); await settle(); const d = w.document;
   const canvasProto = w.HTMLCanvasElement.prototype;
-  canvasProto.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {} });
+  canvasProto.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {}, save() {}, restore() {}, ellipse() {}, arc() {}, fillText() {} });
   const png = 'data:image/png;base64,iVBORw0KGgo=';
   canvasProto.toDataURL = () => png;
   const video = d.getElementById('video'); video.src = 'blob:video';
@@ -389,5 +389,42 @@ test('A captures a point annotation while M and B/N remain text-only, and ZIP co
   change(w, 'exportFormat', 'json'); click('exportBtn');
   const text = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob); });
   assert.equal(JSON.parse(text).markers[0].annotation, png);
+  w.close();
+});
+
+test('annotation layers can be created, recolored, moved, deleted and saved as editable data', async () => {
+  const w = setup(); await settle(); const d = w.document;
+  w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {}, save() {}, restore() {}, ellipse() {}, arc() {}, fillText() {} });
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  w.HTMLCanvasElement.prototype.toDataURL = () => png;
+  w.HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  w.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({ left:0, top:0, width:1280, height:720 });
+  const video = d.getElementById('video'); video.src = 'blob:video';
+  Object.defineProperties(video, { readyState: {value:4}, duration: {value:100}, videoWidth: {value:1920}, videoHeight: {value:1080} });
+  d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key:'a', bubbles:true}));
+  const canvas = d.getElementById('annotationCanvas');
+  const point = (name,x,y) => canvas.dispatchEvent(new w.MouseEvent(name, {clientX:x,clientY:y,button:0,bubbles:true}));
+  change(w,'annotationTool','text'); d.getElementById('annotationText').value = 'Fix this';
+  point('pointerdown', 100, 200); point('pointerup',100,200);
+  assert.match(d.getElementById('layerList').textContent, /Fix this/);
+  d.getElementById('layerColor').value = '#3598ff'; d.getElementById('layerText').value = 'New label'; d.getElementById('layerApply').click();
+  change(w,'annotationTool','move'); point('pointerdown',100,200); point('pointermove',120,230); point('pointerup',120,230);
+  change(w,'annotationTool','ellipse'); point('pointerdown',200,200); point('pointerup',300,300);
+  assert.equal(d.querySelectorAll('.layer-row').length, 2); d.getElementById('layerDelete').click(); assert.equal(d.querySelectorAll('.layer-row').length,1);
+  d.getElementById('saveMarker').click();
+  let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
+  change(w,'exportFormat','json'); d.getElementById('exportBtn').click();
+  const text = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror=reject; r.readAsText(blob); });
+  const data = JSON.parse(text).markers[0].annotationData;
+  assert.equal(data.base, png); assert.equal(data.layers.length,1); assert.equal(data.layers[0].text,'New label'); assert.equal(data.layers[0].color,'#3598ff');
+  assert.equal(data.layers[0].points[0].x,120); assert.ok(Math.abs(data.layers[0].points[0].y - 230) < 1e-8);
+  w.Image = class { constructor() { this.width=1280; this.height=720; } set src(value) { setTimeout(() => this.onload(), 0); } };
+  d.querySelector('.marker .m-actions button').click(); await settle();
+  assert.match(d.getElementById('layerList').textContent, /New label/);
+  d.querySelector('#layerList button').click(); d.getElementById('layerDelete').click();
+  d.getElementById('saveMarker').click();
+  change(w,'exportFormat','json'); d.getElementById('exportBtn').click();
+  const updated = await new Promise((resolve,reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror=reject; r.readAsText(blob); });
+  assert.equal(JSON.parse(updated).markers[0].annotationData.layers.length, 0);
   w.close();
 });

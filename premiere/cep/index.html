@@ -9,6 +9,7 @@
         <div id="actionMenu" class="action-menu" hidden>
           <div class="menu-label">REVIEW PACKAGE</div>
           <button id="open" class="menu-item" type="button"><span class="menu-icon" aria-hidden="true">↗</span><span>Open review ZIP</span></button>
+          <button id="deleteDone" class="menu-item" type="button" disabled><span class="menu-icon" aria-hidden="true">×</span><span>Delete done notes</span></button>
           <button id="import" class="menu-item" type="button" disabled><span class="menu-icon" aria-hidden="true">↓</span><span>Import markers</span></button>
         </div>
         <input id="file" type="file" accept=".zip" hidden>
@@ -28,16 +29,23 @@
           <div id="reviewName" class="review-name"></div>
           <div id="summary" class="review-summary"></div>
         </div>
-        <div class="list-header"><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to preview</span></div>
+        <div class="list-header"><button id="addMarker" class="done-button" type="button" disabled>+ Add at playhead</button><div class="section-title">MARKERS <span id="markerCount" class="count-badge">0</span></div><span class="section-hint">Select to preview</span></div>
         <div class="search-wrap"><span aria-hidden="true" class="search-icon">⌕</span><input id="search" type="search" aria-label="Search markers" placeholder="Search markers"></div>
         <div id="list" class="marker-list" aria-label="Review markers"></div>
         <div id="noResults" class="no-results" hidden>No matching markers.</div>
+        <form id="markerForm" class="marker-form" hidden>
+          <div id="formHeading" class="section-title">ADD MARKER AT PLAYHEAD</div>
+          <label>Title <input id="formName" type="text" maxlength="1000" required></label>
+          <label>Note <textarea id="formComment" maxlength="10000" rows="3"></textarea></label>
+          <p>Changes are written to the linked marker in the active Premiere sequence.</p>
+          <button id="formSave" class="jump-button" type="submit">Save marker</button> <button id="formCancel" class="done-button" type="button">Cancel</button>
+        </form>
         <div id="previewEmpty" class="preview-empty">Select a marker to view its note and frame.</div>
         <section id="detail" class="detail" hidden>
           <div class="detail-heading"><div class="section-title">MARKER DETAILS</div><span id="detailTime" class="detail-time"></span></div>
-          <div id="imageFrame" class="image-frame"><img id="image" alt="Annotated video frame"></div>
+          <button id="foldImage" class="fold-button" type="button" aria-expanded="true">Hide annotated frame ▴</button><div id="imageFrame" class="image-frame"><img id="image" alt="Annotated video frame"></div>
           <div id="noImage" class="text-only" hidden>Text-only marker <span>·</span> No annotated frame</div>
-          <div class="detail-content"><h3 id="title"></h3><p id="note"></p><button id="jump" class="jump-button" type="button"><span aria-hidden="true">↗</span> Jump to marker</button></div>
+          <div class="detail-content"><h3 id="title"></h3><p id="note"></p><button id="editMarker" class="done-button" type="button">Edit note</button> <button id="done" class="done-button" type="button">Mark done</button> <button id="deleteOne" class="done-button" type="button">Delete marker</button> <button id="jump" class="jump-button" type="button"><span aria-hidden="true">↗</span> Jump to marker</button></div>
         </section>
       </div>
     </main>

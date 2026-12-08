@@ -74,3 +74,14 @@ button:disabled { opacity: .42; cursor: default; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { border-radius: 4px; background: #51545a; }
 @media (max-width: 300px) { .section-hint { display: none; } .review-overview, .detail-content { padding-left: 10px; padding-right: 10px; } .search-wrap { margin-left: 10px; margin-right: 10px; } }
+
+.fold-button, .done-button { margin: 0 14px 8px; padding: 6px 9px; background: #35383d; color: #d7dce3; border: 1px solid #51555c; border-radius: 5px; }
+.done-button { margin: 0 4px 0 0; }
+.marker.done .marker-name { text-decoration: line-through; color: #a0aaa1; }
+.marker-done { color: #94caaa; font-size: 10px; }
+
+.marker-form { margin: 12px 14px; padding: 12px; border: 1px solid #49515d; border-radius: 6px; background: #292d32; }
+.marker-form label { display: block; color: #c5c8ce; margin-top: 10px; }
+.marker-form input, .marker-form textarea { display: block; width: 100%; margin-top: 5px; padding: 7px; border: 1px solid #545963; border-radius: 4px; background: #1c1e21; color: #f0f0f0; }
+.marker-form p { color: #a5abb4; line-height: 1.4; }
+.list-header .done-button { margin: 0 7px 0 0; white-space: nowrap; }

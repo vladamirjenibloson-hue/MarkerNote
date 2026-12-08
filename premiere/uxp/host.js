@@ -14,9 +14,62 @@
     return { project, sequence };
   }
   window.MNHost = {
+    saveCache: async value => {
+      const folder = await uxp.storage.localFileSystem.getDataFolder();
+      const zipFile = await folder.createFile('review.zip', { overwrite: true });
+      await zipFile.write(value.bytes, { format: uxp.storage.formats.binary });
+      const stateFile = await folder.createFile('review-state.json', { overwrite: true });
+      await stateFile.write(JSON.stringify(value.state));
+    },
+    loadCache: async () => {
+      const folder = await uxp.storage.localFileSystem.getDataFolder();
+      try { const zipFile = await folder.getEntry('review.zip'), stateFile = await folder.getEntry('review-state.json');
+        return { bytes: await zipFile.read({ format: uxp.storage.formats.binary }), state: JSON.parse(await stateFile.read()) };
+      } catch (e) { return null; }
+    },
     open: async () => {
       const file = await uxp.storage.localFileSystem.getFileForOpening({ types: ['zip'] });
       return file ? await file.read({ format: uxp.storage.formats.binary }) : null;
+    },
+    context: async () => { const { project, sequence } = await active(); if (!project.guid || !sequence.guid) throw Error('Cannot identify the active project and sequence safely.'); return { project: String(project.guid), sequence: String(sequence.guid) }; },
+    deleteMarker: async (binding, item) => {
+      const { project, sequence } = await active();
+      if (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      const group = await ppro.Markers.getMarkers(sequence), matches = (await group.getMarkers()).filter(m => String(m.getComments() || '').indexOf(tag(item.id)) >= 0);
+      if (matches.length !== 1) throw Error('Expected exactly one linked marker; found ' + matches.length + '. Nothing deleted.');
+      let committed = false;
+      project.lockedAccess(() => { const action = group.createRemoveMarkerAction(matches[0]); committed = project.executeTransaction(c => c.addAction(action), 'Delete completed MarkerNote marker'); });
+      if (!committed) throw Error('Premiere rejected the deletion.');
+      if (find(await group.getMarkers(), item.id)) throw Error('Premiere did not remove the marker.');
+    },
+    updateMarker: async (binding, item, name, comment) => {
+      const { project, sequence } = await active();
+      if (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      const group = await ppro.Markers.getMarkers(sequence), matches = (await group.getMarkers()).filter(m => String(m.getComments() || '').indexOf(tag(item.id)) >= 0);
+      if (matches.length !== 1) throw Error('Expected exactly one linked marker; found ' + matches.length + '.');
+      let committed = false;
+      project.lockedAccess(() => { const nameAction = matches[0].createSetNameAction(name), commentAction = matches[0].createSetCommentsAction(comment + (comment ? '\n' : '') + tag(item.id));
+        committed = project.executeTransaction(c => { c.addAction(nameAction); c.addAction(commentAction); }, 'Edit MarkerNote marker'); });
+      if (!committed) throw Error('Premiere rejected the edit.');
+    },
+    addAtPlayhead: async (binding, item, fpsExpected) => {
+      const { project, sequence } = await active();
+      if (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      const fps = 254016000000 / Number(await sequence.getTimebase()), zero = (await sequence.getZeroPoint()).seconds, position = (await sequence.getPlayerPosition()).seconds;
+      if (!Number.isFinite(fps) || !Number.isFinite(zero) || !Number.isFinite(position) || position < 0 || Math.abs(fps - fpsExpected) > .001) throw Error('Invalid playhead or sequence frame rate mismatch.');
+      const frame = Math.round((position + zero) * fpsExpected);
+      if (frame < 0 || frame > 100000000) throw Error('Playhead is outside supported range.');
+      const group = await ppro.Markers.getMarkers(sequence), existing = await group.getMarkers();
+      if (find(existing, item.id)) throw Error('Marker ID already exists.');
+      if (existing.some(m => Math.abs(m.getStart().seconds - position) < .000001)) throw Error('A marker already exists at the playhead.');
+      const current = await active(); if (String(current.project.guid) !== binding.project || String(current.sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      let committed = false;
+      project.lockedAccess(() => { const action = group.createAddMarkerAction(item.name, 'Comment', tick(position), tick(0), item.comment + (item.comment ? '\n' : '') + tag(item.id));
+        committed = project.executeTransaction(c => c.addAction(action), 'Add MarkerNote marker'); });
+      if (!committed) throw Error('Premiere rejected the new marker.');
+      const created = find(await group.getMarkers(), item.id); if (!created) throw Error('Marker created but could not be verified.');
+      try { project.lockedAccess(() => { const action = created.createSetColorByIndexAction(item.color); project.executeTransaction(c => c.addAction(action), 'Set MarkerNote marker color'); }); } catch (_) { /* marker remains valid with default color */ }
+      return frame;
     },
     importMarkers: async (manifest, status) => {
       const { project, sequence } = await active();
