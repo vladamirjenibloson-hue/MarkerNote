@@ -91,6 +91,12 @@ The **Seek jump** setting controls how far J/L move and how far the left/right a
 
 To jump the playhead, **click the current timecode** at the left of the seek bar (just like Premiere), type a position and press **Enter**. It accepts a timecode (`01:02:03:04`), `H:MM:SS`, `M:SS` or plain seconds. **Esc** cancels and restores the live time. The **volume slider** and mute button are in the control row, and both are saved per project.
 
+## Visual annotations and Premiere panel (experimental)
+
+Press **A** or click **Annotate (A)** to pause and capture the current frame. Draw with the arrow, box or pen, choose a color, undo current strokes, and save the note. **M** remains text-only; **B/N** creates text-only ranges. Captured images are stored in the project and JSON backups, so files and browser storage can grow quickly. Existing strokes are flattened into the image; later edits can add strokes but cannot individually undo old ones. The image timestamp cannot be changed without making a new annotated marker. Captures use the frame the browser can decode, which may not correspond to a source frame in variable-frame-rate video.
+
+Export **Premiere review package (.zip)** to include markers, Markerbox TSV and PNG images only for annotated points. The experimental Premiere panels can import markers and display those images; the images are not native Program Monitor overlays. See [Premiere panel setup and limitations](premiere/README.md). The panels have not yet been verified in Premiere. Test on a duplicate sequence and keep the ZIP for reopening and sharing. The ZIP contains frame images and the video filename; share accordingly. Browser-only storage can fill up: use the desktop app or a project folder and keep JSON backups.
+
 ## Sending markers to Premiere Pro
 
 Set **Sequence frame rate** to the fps of your Premiere sequence *before* exporting. If your clip starts at `01:00:00:00`, put that in **Sequence start timecode**. Otherwise times are measured from the start of the video file.

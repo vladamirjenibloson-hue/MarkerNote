@@ -23,6 +23,7 @@
     "files": [
       "index.html",
       "i18n.js",
+      "vendor/**/*",
       "desktop/**/*",
       "package.json"
     ],

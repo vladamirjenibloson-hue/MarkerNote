@@ -28,6 +28,7 @@ test('desktop project persistence and ranged video access', async () => {
     assert.equal(video.path, selected);
     const response = await protocols.markernote(new Request(video.src, { headers: { Range: 'bytes=2-5' } }));
     assert.equal(response.status, 206);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
     assert.equal(response.headers.get('content-range'), 'bytes 2-5/10');
     assert.equal(await response.text(), '2345');
     assert.equal((await protocols.markernote(new Request(video.src, { headers: { Range: 'bytes=100-' } }))).status, 416);

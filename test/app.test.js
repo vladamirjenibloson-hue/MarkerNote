@@ -7,6 +7,7 @@ const { IDBFactory } = require('fake-indexeddb');
 const html = fs.readFileSync('index.html', 'utf8');
 const appScript = html.match(/<script>\s*\(\(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
 const i18n = fs.readFileSync('i18n.js', 'utf8');
+const zipScript = fs.readFileSync('vendor/fflate.js', 'utf8');
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 function setup(desktop) {
   const dom = new JSDOM(html, { url: 'http://localhost:8081', runScripts: 'outside-only', pretendToBeVisual: true });
@@ -19,7 +20,7 @@ function setup(desktop) {
   w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
   w.confirm = () => true;
   if (desktop) w.markerNoteDesktop = desktop;
-  w.eval(i18n); w.eval(appScript);
+  w.eval(zipScript); w.eval(i18n); w.eval(appScript);
   return w;
 }
 function change(w, id, value) { const el = w.document.getElementById(id); el.value = value; el.dispatchEvent(new w.Event('change', { bubbles: true })); }
@@ -347,5 +348,44 @@ test('JSON round-trip retains ranges, legacy markers and rejects invalid drop-fr
   const restored = JSON.parse(await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob); }));
   assert.equal(restored.markers.find(m => m.id === 'legacy').endTime, null);
   assert.ok(restored.markers.find(m => m.id !== 'legacy').endTime > 60);
+  w.close();
+});
+
+test('A captures a point annotation while M and B/N remain text-only, and ZIP contains only annotated images', async () => {
+  const w = setup(); await settle(); const d = w.document;
+  const canvasProto = w.HTMLCanvasElement.prototype;
+  canvasProto.getContext = () => ({ clearRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, stroke() {}, closePath() {}, fill() {} });
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  canvasProto.toDataURL = () => png;
+  const video = d.getElementById('video'); video.src = 'blob:video';
+  Object.defineProperties(video, { readyState: {value: 4}, duration: {value: 100}, videoWidth: {value: 1920}, videoHeight: {value: 1080} });
+  const click = id => d.getElementById(id).click();
+  const key = k => d.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  video.currentTime = 10; key('a');
+  assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), false);
+  assert.equal(d.getElementById('mEnd').disabled, true);
+  d.getElementById('mTitle').value = 'Visual'; click('saveMarker');
+  video.currentTime = 20; key('m');
+  assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);
+  d.getElementById('mTitle').value = 'Plain'; click('saveMarker');
+  video.currentTime = 25; key('b'); video.currentTime = 30; key('n');
+  assert.equal(d.getElementById('annotationSection').classList.contains('hidden'), true);
+  d.getElementById('mTitle').value = 'Range'; click('saveMarker');
+  assert.match(d.querySelector('.m-name').textContent, /✎ Visual/);
+  let blob; w.URL.createObjectURL = b => { blob = b; return 'blob:download'; }; w.HTMLAnchorElement.prototype.click = function() {};
+  change(w, 'exportFormat', 'package'); click('exportBtn');
+  const buffer = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsArrayBuffer(blob); });
+  const core = require('../premiere/common/review-core.js');
+  const zip = require('../vendor/fflate.js');
+  const review = core.parse(new Uint8Array(buffer), zip);
+  assert.equal(review.manifest.markers.length, 3);
+  assert.equal(review.manifest.markers[0].image, 'images/marker-1.png');
+  assert.equal(review.manifest.markers[1].image, null);
+  assert.equal(review.manifest.markers[2].image, null);
+  assert.equal(review.manifest.markers[2].endFrame - review.manifest.markers[2].startFrame, 125);
+  assert.deepEqual(Object.keys(review.files).sort(), ['images/marker-1.png', 'manifest.json', 'markers.tsv']);
+  change(w, 'exportFormat', 'json'); click('exportBtn');
+  const text = await new Promise((resolve, reject) => { const r = new w.FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(blob); });
+  assert.equal(JSON.parse(text).markers[0].annotation, png);
   w.close();
 });

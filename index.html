@@ -437,6 +437,9 @@
     padding: 18px;
     box-shadow: 0 22px 70px rgba(0,0,0,.55);
   }
+  .annotation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+  #annotationCanvas { display: block; width: 100%; height: auto; background: #161616; touch-action: none; cursor: crosshair; }
+  #annotationSection { margin-bottom: 10px; }
   .modal h3 { margin: 0 0 3px; font-size: 16px; }
   .modal .sub { color: var(--accent2); font-size: 12px; margin-bottom: 13px; }
   .modal label.field { margin-bottom: 10px; }
@@ -546,7 +549,7 @@
 <main>
   <section class="player" id="player">
     <div class="video-wrap" id="videoWrap">
-      <video id="video" playsinline preload="metadata"></video>
+      <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
       <div id="playbackOverlay" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"><span id="playbackOverlayIcon" aria-hidden="true"></span><span id="playbackOverlayText"></span></div>
       <div id="emptyState">
         <div class="big">🎬</div>
@@ -585,6 +588,7 @@
         <button id="fasterBtn" title="Faster (])">+ speed</button>
         <span class="sep"></span>
         <button id="addBtn" class="primary" title="Pause and add a note at this frame (M)">● Add note (M)</button>
+        <button id="annotateBtn" title="Add annotated marker (A)">✎ Annotate (A)</button>
         <span class="spacer"></span>
         <button id="muteBtn" title="Mute">🔊</button>
         <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume">
@@ -646,6 +650,16 @@
       <label class="field">End timecode (optional)
         <input id="mEnd" class="mono" type="text" spellcheck="false" placeholder="Point marker">
       </label>
+    </div>
+    <div id="annotationSection" class="hidden">
+      <div class="annotation-tools">
+        <label for="annotationTool">Drawing tool</label>
+        <select id="annotationTool"><option value="arrow">Arrow</option><option value="box">Box</option><option value="pen">Pen</option></select>
+        <label for="annotationColor">Color</label><input id="annotationColor" type="color" value="#ff3535">
+        <button id="annotationUndo" type="button">Undo drawing</button>
+      </div>
+      <canvas id="annotationCanvas" aria-label="Frame annotation canvas"></canvas>
+      <p class="hint">Draw on the captured frame. The snapshot belongs to this point marker.</p>
     </div>
     <label class="field">Title (optional)
       <input id="mTitle" type="text" maxlength="160" placeholder="Short marker name">
@@ -746,6 +760,7 @@
           <option value="premiere">Premiere CSV — for Markerbox re-import</option>
           <option value="importcsv">import.csv — re-import, error-3 fix</option>
           <option value="tsv">Markerbox paste file (.tsv)</option>
+          <option value="package">Premiere review package (.zip)</option>
           <option value="json">JSON backup</option>
         </select>
         <button id="exportBtn">Export</button>
@@ -767,6 +782,7 @@
       <p class="hint">These keys work even after clicking a button, the speed menu or a slider, so <kbd>Space</kbd> always plays.</p>
       <div class="shortcut-grid">
         <span><kbd>M</kbd></span><span>Pause and add a note at this frame</span>
+        <span><kbd>A</kbd></span><span>Capture and annotate the current frame</span>
         <span><kbd>B</kbd> / <kbd>N</kbd></span><span>Set range start / end and add a note</span>
         <span><kbd>Space</kbd> / <kbd>K</kbd></span><span>Play / pause (single-click the video too)</span>
         <span><kbd>J</kbd> / <kbd>L</kbd></span><span>Back / forward by the seek jump (3 s by default)</span>
@@ -800,6 +816,7 @@
   </aside>
 </main>
 
+<script src="vendor/fflate.js"></script>
 <script src="i18n.js"></script>
 <script>
 (() => {
@@ -957,6 +974,9 @@
   let dialogTime = 0;
   let pendingRangeStart = null;
   let dialogFromRange = false;
+  let annotationBase = null;
+  let annotationStrokes = [];
+  let annotationDrawing = null;
   let wasPlaying = false;
   let toastTimer = null;
 
@@ -1681,6 +1701,7 @@
       id: String(m.id || uid()),
       time: +m.time,
       endTime: m.endTime != null && Number.isFinite(+m.endTime) && +m.endTime > +m.time ? +m.endTime : null,
+      annotation: !m.endTime && typeof m.annotation === "string" && /^data:image\/png;base64,/.test(m.annotation) ? m.annotation : null,
       title: String(m.title || ""),
       note: String(m.note || ""),
       color: clamp(+m.color || 0, 0, 7),
@@ -1849,12 +1870,52 @@
     openMarkerDialog(null, { start: pendingRangeStart, end: video.currentTime });
   }
 
-  function openMarkerDialog(marker, range) {
+  function paintAnnotation() {
+    const canvas = $("#annotationCanvas"), ctx = canvas.getContext("2d");
+    if (!annotationBase || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(annotationBase, 0, 0, canvas.width, canvas.height);
+    for (const stroke of annotationStrokes.concat(annotationDrawing ? [annotationDrawing] : [])) {
+      if (!stroke.points.length) continue;
+      ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
+      ctx.lineWidth = Math.max(3, canvas.width / 250); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      const first = stroke.points[0], last = stroke.points[stroke.points.length - 1];
+      ctx.beginPath();
+      if (stroke.tool === "box") ctx.rect(first.x, first.y, last.x - first.x, last.y - first.y);
+      else { ctx.moveTo(first.x, first.y); if (stroke.tool === "pen") stroke.points.forEach(p => ctx.lineTo(p.x, p.y)); else ctx.lineTo(last.x, last.y); }
+      ctx.stroke();
+      if (stroke.tool === "arrow" && (first.x !== last.x || first.y !== last.y)) {
+        const angle = Math.atan2(last.y - first.y, last.x - first.x), size = Math.max(15, canvas.width / 45);
+        ctx.beginPath(); ctx.moveTo(last.x, last.y);
+        ctx.lineTo(last.x - size * Math.cos(angle - .5), last.y - size * Math.sin(angle - .5));
+        ctx.lineTo(last.x - size * Math.cos(angle + .5), last.y - size * Math.sin(angle + .5)); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  function captureAnnotation() {
+    if (!video.src) return toast("Open a video first");
+    if (video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return toast("Wait for the video frame to load");
+    const playing = !video.paused;
+    video.pause();
+    try {
+      const canvas = document.createElement("canvas"), scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      // Verify that this frame can be exported before opening the editor.
+      canvas.toDataURL("image/png");
+      openMarkerDialog(null, null, canvas);
+      wasPlaying = playing;
+    } catch (e) { if (playing) video.play().catch(() => {}); toast("Could not capture this video frame"); }
+  }
+
+  function openMarkerDialog(marker, range, snapshot) {
     if (!video.src) return toast("Open a video first");
     if (video.readyState < 1) return toast("Wait for the video to load");
     dialogMode = marker ? "edit" : "new";
     editingId = marker ? marker.id : null;
     dialogFromRange = !!range;
+    annotationBase = snapshot || null; annotationStrokes = []; annotationDrawing = null;
     if (!marker) {
       wasPlaying = !video.paused;
       video.pause();
@@ -1874,6 +1935,17 @@
       $("#modalTitle").textContent = t("Edit marker");
     }
     const endTime = range ? range.end : marker && marker.endTime;
+    const annotationSection = $("#annotationSection");
+    annotationSection.classList.toggle("hidden", !snapshot && !(marker && marker.annotation));
+    $("#mStart").disabled = !!snapshot || !!(marker && marker.annotation);
+    $("#mEnd").disabled = !!snapshot || !!(marker && marker.annotation);
+    if (snapshot) {
+      const canvas = $("#annotationCanvas"); canvas.width = snapshot.width; canvas.height = snapshot.height; paintAnnotation();
+    } else if (marker && marker.annotation) {
+      const image = new Image();
+      image.onload = () => { if (!modalBackdrop.classList.contains("hidden") && editingId === marker.id) { annotationBase = image; const canvas = $("#annotationCanvas"); canvas.width = image.width; canvas.height = image.height; paintAnnotation(); } };
+      image.src = marker.annotation;
+    }
     $("#mStart").value = tcAt(dialogTime);
     $("#mEnd").value = endTime != null ? tcAt(endTime) : "";
     $("#modalTc").textContent = endTime != null ? tcAt(dialogTime) + " → " + tcAt(endTime) : tcAt(dialogTime);
@@ -1903,6 +1975,12 @@
       toast("Enter valid timecodes within the video; range end must be after start");
       return;
     }
+    let annotation = null;
+    if (!$("#annotationSection").classList.contains("hidden")) {
+      if (!annotationBase) { toast("Wait for the annotation image to load"); return; }
+      try { annotation = $("#annotationCanvas").toDataURL("image/png"); }
+      catch (e) { toast("Could not save the annotation image"); return; }
+    }
     const start = (startFrame - offsetFrames) / info.actual;
     const end = endText ? (endFrame - offsetFrames) / info.actual : null;
     if (dialogMode === "edit") {
@@ -1910,6 +1988,7 @@
       if (marker) {
         marker.time = start;
         marker.endTime = end;
+        marker.annotation = annotation;
         marker.title = title;
         marker.note = note;
         marker.color = +mColor.value;
@@ -1922,6 +2001,7 @@
         id: uid(),
         time: start,
         endTime: end,
+        annotation,
         title,
         note,
         color: +mColor.value,
@@ -1996,7 +2076,7 @@
       dot.style.background = COLORS[m.color] || COLORS[0];
       const name = document.createElement("span");
       name.className = "m-name";
-      name.textContent = markerName(m, index);
+      name.textContent = (m.annotation ? "✎ " : "") + markerName(m, index);
       top.append(tc, dot, name);
       item.appendChild(top);
       if (m.note) {
@@ -2342,6 +2422,35 @@
     return name.replace(/\.[^.]+$/, "") || "markers";
   }
 
+  function buildReviewPackage() {
+    if (!window.fflate) throw new Error("ZIP library unavailable");
+    if (state.markers.length > 2000) throw new Error("Review packages support at most 2000 markers");
+    const ids = new Set();
+    const info = fpsInfo(), files = {}, markers = sortedMarkers().map((m, index) => {
+      if (typeof m.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(m.id) || ids.has(m.id)) throw new Error("Markers must have unique valid IDs");
+      ids.add(m.id);
+      const fields = markerFields(m, index), startFrame = Math.round(m.time * info.actual) + offsetFrames;
+      const endFrame = m.endTime != null && m.endTime > m.time ? Math.round(m.endTime * info.actual) + offsetFrames : startFrame;
+      const item = { id: String(m.id), name: fields.name, comment: fields.description, color: m.color, type: m.type || "Comment", startFrame, endFrame, timecode: framesToTC(startFrame, info.nominal, info.drop), image: null };
+      if (m.annotation && endFrame === startFrame) {
+        const path = "images/marker-" + (index + 1) + ".png";
+        const binary = atob(m.annotation.split(",")[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        files[path] = bytes; item.image = path;
+      }
+      return item;
+    });
+    const manifest = { format: "MarkerNote review package", version: 1, project: state.projectName, video: state.videoName, fpsKey: state.fpsKey, fps: info.actual, sequenceStartTimecode: state.startTC, markers };
+    files["manifest.json"] = fflate.strToU8(JSON.stringify(manifest, null, 2));
+    files["markers.tsv"] = fflate.strToU8(buildMarkerboxTSV());
+    const size = Object.values(files).reduce((total, file) => total + file.length, 0);
+    if (size > 100 * 1024 * 1024 || Object.values(files).some(file => file.length > 20 * 1024 * 1024)) throw new Error("Review package is too large");
+    const archive = fflate.zipSync(files, { level: 0 });
+    if (archive.length > 100 * 1024 * 1024) throw new Error("Review package is too large");
+    return archive;
+  }
+
   function exportFile() {
     if (!state.markers.length) return toast("No markers to export yet");
     const format = $("#exportFormat").value;
@@ -2351,6 +2460,9 @@
     } else if (format === "importcsv") {
       download("import.csv", utf16leBlob(buildPremiereTSV()));
       toast("Saved import.csv — put it in Documents, then click Import Premiere markers in Markerbox");
+    } else if (format === "package") {
+      try { download(baseName() + "_review.zip", new Blob([buildReviewPackage()], { type: "application/zip" })); toast("Review package exported"); }
+      catch (e) { toast("Could not export review package: " + e.message); }
     } else if (format === "tsv") {
       download(baseName() + "_markerbox.tsv", new Blob([buildMarkerboxTSV()], { type: "text/tab-separated-values;charset=utf-8" }));
       toast("Markerbox paste file exported");
@@ -2546,7 +2658,7 @@
       !$("#projectsBackdrop").classList.contains("hidden");
   }
 
-  const GLOBAL_KEYS = [" ", "k", "m", "b", "n", "f"];
+  const GLOBAL_KEYS = [" ", "k", "m", "a", "b", "n", "f"];
 
   function handleGlobalShortcut(e) {
     if (!modalBackdrop.classList.contains("hidden")) {
@@ -2590,6 +2702,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (key === "m") { e.preventDefault(); dropFocus(target); openMarkerDialog(null); }
+    else if (key === "a") { e.preventDefault(); dropFocus(target); captureAnnotation(); }
     else if (key === "b") { e.preventDefault(); dropFocus(target); setRangeStart(); }
     else if (key === "n") { e.preventDefault(); dropFocus(target); setRangeEnd(); }
     else if (e.code === "Space" || key === "k") { e.preventDefault(); dropFocus(target); togglePlay(); }
@@ -2644,6 +2757,21 @@
   $("#frameFwdBtn").addEventListener("click", () => stepFrame(1));
   $("#slowerBtn").addEventListener("click", () => bumpRate(-1));
   $("#fasterBtn").addEventListener("click", () => bumpRate(1));
+  const annotationCanvas = $("#annotationCanvas");
+  function annotationPoint(e) {
+    const rect = annotationCanvas.getBoundingClientRect();
+    return { x: clamp((e.clientX - rect.left) / rect.width * annotationCanvas.width, 0, annotationCanvas.width), y: clamp((e.clientY - rect.top) / rect.height * annotationCanvas.height, 0, annotationCanvas.height) };
+  }
+  annotationCanvas.addEventListener("pointerdown", (e) => {
+    if (!annotationBase || e.button !== 0) return;
+    e.preventDefault(); annotationCanvas.setPointerCapture(e.pointerId);
+    annotationDrawing = { tool: $("#annotationTool").value, color: $("#annotationColor").value, points: [annotationPoint(e)] }; paintAnnotation();
+  });
+  annotationCanvas.addEventListener("pointermove", (e) => { if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); paintAnnotation(); });
+  annotationCanvas.addEventListener("pointerup", (e) => { if (!annotationDrawing) return; annotationDrawing.points.push(annotationPoint(e)); annotationStrokes.push(annotationDrawing); annotationDrawing = null; paintAnnotation(); });
+  annotationCanvas.addEventListener("pointercancel", () => { annotationDrawing = null; paintAnnotation(); });
+  $("#annotationUndo").addEventListener("click", () => { annotationStrokes.pop(); paintAnnotation(); });
+  $("#annotateBtn").addEventListener("click", captureAnnotation);
   $("#rangeStartBtn").addEventListener("click", setRangeStart);
   $("#rangeEndBtn").addEventListener("click", setRangeEnd);
   $("#rangeClearBtn").addEventListener("click", () => { pendingRangeStart = null; updateRangeStatus(); });

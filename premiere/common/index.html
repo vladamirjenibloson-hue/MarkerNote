@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="panel.css"></head>
+<body><h2>MarkerNote Review</h2>
+<p>Open a review ZIP, then import into the active sequence. Select a note to see its snapshot.</p>
+<button id="open">Open review ZIP</button><input id="file" type="file" accept=".zip" hidden>
+<button id="import" disabled>Import markers</button>
+<p id="status" role="status">No review package loaded.</p>
+<div id="summary"></div><div id="list"></div>
+<div id="detail" hidden><h3 id="title"></h3><p id="note"></p><img id="image" alt="Annotated video frame"><p id="noImage">Text-only marker.</p><button id="jump">Jump to marker</button></div>
+<script src="fflate.js"></script><script src="review-core.js"></script><script src="host.js"></script><script src="panel.js"></script></body></html>
