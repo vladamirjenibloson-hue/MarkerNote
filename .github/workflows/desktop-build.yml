@@ -29,16 +29,49 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "Build in progress."
           fi
-  build:
+  mac-build:
     needs: prepare-draft
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Package macOS app
+        run: npm run dist -- --mac --x64 --arm64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify and copy macOS DMGs and ZIPs
+        shell: bash
+        run: bash scripts/verify-mac-packages.sh "$(node -p "require('./package.json').version")" dist
+      - name: Stage release builds without Actions artifact storage
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/stage-release.sh dist/*.dmg dist/*.zip
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[draft-release]')
+        with:
+          name: MarkerNote-macos-latest
+          retention-days: 1
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+  build:
+    needs: [prepare-draft, mac-build]
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            args: --mac --x64 --arm64
           - os: windows-latest
             args: --win
           - os: ubuntu-latest
@@ -65,10 +98,6 @@ jobs:
         run: npm run dist -- ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: Verify and copy macOS DMGs and ZIPs
-        if: runner.os == 'macOS'
-        shell: bash
-        run: bash scripts/verify-mac-packages.sh "$(node -p "require('./package.json').version")" dist
       - name: Stage release builds without Actions artifact storage
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
         shell: bash
@@ -109,7 +138,7 @@ jobs:
           if-no-files-found: error
   draft-release:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
-    needs: [build, package-premiere]
+    needs: [mac-build, build, package-premiere]
     runs-on: ubuntu-latest
     concurrency:
       group: draft-release-${{ github.repository }}
@@ -139,7 +168,7 @@ jobs:
           gh release edit "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "MarkerNote ${version} (test build)" --notes "$notes"
   cleanup-staging:
     if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[draft-release]')
-    needs: [prepare-draft, build, package-premiere, draft-release]
+    needs: [prepare-draft, mac-build, build, package-premiere, draft-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
