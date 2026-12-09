@@ -42,6 +42,21 @@ function MN_context() {
     var s = MN_sequence(); if (!s || !app.project.documentID) return 'ERROR|Open a saved project and sequence first.';
     return 'OK|' + app.project.documentID + '|' + s.sequenceID;
 }
+// Check every candidate before overwrite. Deletion still re-checks each marker.
+function MN_inspect(projectId, sequenceId, ids) {
+    try {
+        var s = MN_sequence();
+        if (!s || String(app.project.documentID) !== projectId || String(s.sequenceID) !== sequenceId) return 'ERROR|Active project or sequence changed.';
+        var counts = [], i, marker = s.markers.getFirstMarker();
+        for (i = 0; i < ids.length; i++) counts[i] = 0;
+        while (marker) {
+            var comments = String(marker.comments || '');
+            for (i = 0; i < ids.length; i++) if (comments.indexOf('[MarkerNote:' + ids[i] + ']') >= 0) counts[i]++;
+            marker = s.markers.getNextMarker(marker);
+        }
+        return 'OK|' + counts.join(',');
+    } catch (e) { return 'ERROR|' + String(e); }
+}
 function MN_delete(projectId, sequenceId, id) {
     try {
         var s = MN_sequence();

@@ -8,7 +8,8 @@
         <button id="menuToggle" class="icon-button" type="button" aria-label="Review actions" aria-haspopup="true" aria-expanded="false" aria-controls="actionMenu" title="Review actions">⋯</button>
         <div id="actionMenu" class="action-menu" hidden>
           <div class="menu-label">REVIEW PACKAGE</div>
-          <button id="open" class="menu-item" type="button"><span class="menu-icon" aria-hidden="true">↗</span><span>Open review ZIP</span></button>
+          <button id="open" class="menu-item" type="button"><span class="menu-icon" aria-hidden="true">↗</span><span>Open another review ZIP</span></button>
+          <button id="clearCache" class="menu-item" type="button"><span class="menu-icon" aria-hidden="true">⌫</span><span>Clear review cache</span></button>
           <button id="deleteDone" class="menu-item" type="button" disabled><span class="menu-icon" aria-hidden="true">×</span><span>Delete done notes</span></button>
           <button id="import" class="menu-item" type="button" disabled><span class="menu-icon" aria-hidden="true">↓</span><span>Import markers</span></button>
         </div>
@@ -50,6 +51,13 @@
     </main>
     <footer class="status-bar"><span class="status-indicator" aria-hidden="true"></span><div id="status" role="status" aria-live="polite">No review package loaded.</div></footer>
   </div>
+<div id="reviewChoice" class="choice-backdrop" hidden>
+  <div class="choice-dialog" role="dialog" aria-modal="true" aria-labelledby="choiceTitle" aria-describedby="choiceDescription">
+    <h2 id="choiceTitle">Open another review</h2>
+    <p id="choiceDescription">Merge adds the new notes. Overwrite removes linked markers from the currently loaded reviews before importing the new ZIP. Unrelated and panel-added Premiere markers are not removed.</p>
+    <div class="choice-actions"><button id="choiceCancel" type="button">Cancel</button><button id="choiceMerge" type="button">Merge</button><button id="choiceOverwrite" type="button" class="danger-button">Overwrite…</button></div>
+  </div>
+</div>
 <div id="iconTooltip" class="icon-tooltip" role="tooltip" hidden></div>
 <script src="host.js"></script><script src="panel.js"></script>
 </body></html>

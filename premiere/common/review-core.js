@@ -1,6 +1,8 @@
 // Shared, host-independent review package validation. Never extracts paths to disk.
 (function (root) {
   'use strict';
+  const sha256 = typeof module !== 'undefined' && module.exports ? require('./sha256.js') : root.sha256;
+  function digest(data) { if (!sha256) throw Error('SHA-256 support is unavailable.'); return sha256(data); }
   function parse(bytes, zip) {
     bytes = new Uint8Array(bytes);
     if (bytes.length > 100 * 1024 * 1024) throw Error('ZIP is larger than 100 MB.');
@@ -37,7 +39,7 @@
     });
     return { manifest, files };
   }
-  const core = { parse, tag: id => '[MarkerNote:' + id + ']' };
+  const core = { parse, digest, tag: id => '[MarkerNote:' + id + ']' };
   if (typeof module !== 'undefined' && module.exports) module.exports = core;
   else root.MarkerNoteReview = core;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
