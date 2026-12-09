@@ -13,6 +13,16 @@
     if (!sequence) throw Error('Open a sequence first.');
     return { project, sequence };
   }
+  async function positionsFor(manifest, binding) {
+    const { project, sequence } = await active();
+    const projectId = String(project.guid), seqId = String(sequence.guid);
+    if (binding && (binding.project !== projectId || binding.sequence !== seqId)) throw Error('Active project or sequence changed.');
+    const zero = (await sequence.getZeroPoint()).seconds, fps = 254016000000 / Number(await sequence.getTimebase());
+    if (!Number.isFinite(zero) || !Number.isFinite(fps) || Math.abs(fps - manifest.fps) > .001) throw Error('Sequence frame rate does not match the package.');
+    const positions = manifest.markers.map(m => ({m, seconds:m.startFrame / manifest.fps - zero, duration:(m.endFrame - m.startFrame) / manifest.fps}));
+    if (positions.some(p => p.seconds < -0.000001)) throw Error('A marker is before the sequence start. Check the sequence timecode and clip offset.');
+    return { project, sequence, projectId, seqId, positions };
+  }
   window.MNHost = {
     saveCache: async value => {
       const folder = await uxp.storage.localFileSystem.getDataFolder(), binding = value.state && (value.state.binding || value.state.cacheBinding);
@@ -23,6 +33,10 @@
       await zipFile.write(value.bytes, { format: uxp.storage.formats.binary });
       const stateFile = await folder.createFile('review-' + suffix + '.json', { overwrite: true });
       await stateFile.write(JSON.stringify(value.state));
+    },
+    clearCache: async () => {
+      const folder = await uxp.storage.localFileSystem.getDataFolder(), entries = await folder.getEntries();
+      for (const entry of entries) if (entry.isFile && (/^review-.*\.(zip|json)$/.test(entry.name) || entry.name === 'review.zip' || entry.name === 'review-state.json')) await entry.delete();
     },
     loadCache: async binding => {
       const folder = await uxp.storage.localFileSystem.getDataFolder();
@@ -41,14 +55,25 @@
     },
     open: async () => {
       const file = await uxp.storage.localFileSystem.getFileForOpening({ types: ['zip'] });
-      return file ? await file.read({ format: uxp.storage.formats.binary }) : null;
+      return file ? { bytes: await file.read({ format: uxp.storage.formats.binary }), name: file.name } : null;
     },
     context: async () => { const { project, sequence } = await active(); if (!project.guid || !sequence.guid) throw Error('Cannot identify the active project and sequence safely.'); return { project: String(project.guid), sequence: String(sequence.guid) }; },
+    inspectMarkers: async (binding, ids) => {
+      const { project, sequence } = await active();
+      if (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      const group = await ppro.Markers.getMarkers(sequence); if (!group) throw Error('Could not access sequence markers.');
+      const markers = await group.getMarkers(), current = await active();
+      if (String(current.project.guid) !== binding.project || String(current.sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
+      return ids.map(id => markers.filter(m => String(m.getComments() || '').indexOf(tag(id)) >= 0).length);
+    },
+    preflightImport: async (manifest, binding) => { await positionsFor(manifest, binding); },
     deleteMarker: async (binding, item) => {
       const { project, sequence } = await active();
       if (String(project.guid) !== binding.project || String(sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
       const group = await ppro.Markers.getMarkers(sequence), matches = (await group.getMarkers()).filter(m => String(m.getComments() || '').indexOf(tag(item.id)) >= 0);
       if (matches.length !== 1) throw Error('Expected exactly one linked marker; found ' + matches.length + '. Nothing deleted.');
+      const beforeDelete = await active();
+      if (String(beforeDelete.project.guid) !== binding.project || String(beforeDelete.sequence.guid) !== binding.sequence) throw Error('Active project or sequence changed.');
       let committed = false;
       project.lockedAccess(() => { const action = group.createRemoveMarkerAction(matches[0]); committed = project.executeTransaction(c => c.addAction(action), 'Delete completed MarkerNote marker'); });
       if (!committed) throw Error('Premiere rejected the deletion.');
@@ -83,15 +108,8 @@
       try { project.lockedAccess(() => { const action = created.createSetColorByIndexAction(item.color); project.executeTransaction(c => c.addAction(action), 'Set MarkerNote marker color'); }); } catch (_) { /* marker remains valid with default color */ }
       return frame;
     },
-    importMarkers: async (manifest, status, expected) => {
-      const { project, sequence } = await active();
-      const seqId = String(sequence.guid), projectId = String(project.guid);
-      if (expected && (expected.project !== projectId || expected.sequence !== seqId)) throw Error('Active project or sequence changed.');
-      const zero = (await sequence.getZeroPoint()).seconds;
-      const fps = 254016000000 / Number(await sequence.getTimebase());
-      if (!Number.isFinite(zero) || !Number.isFinite(fps) || Math.abs(fps - manifest.fps) > .001) throw Error('Sequence frame rate does not match the package.');
-      const positions = manifest.markers.map(m => ({ m, seconds: m.startFrame / manifest.fps - zero, duration: (m.endFrame - m.startFrame) / manifest.fps }));
-      if (positions.some(p => p.seconds < -0.000001)) throw Error('A marker is before the sequence start. Check the sequence timecode and clip offset.');
+    importMarkers: async (manifest, status, expected, onResult) => {
+      const { project, sequence, projectId, seqId, positions } = await positionsFor(manifest, expected);
       const group = await ppro.Markers.getMarkers(sequence);
       if (!group) throw Error('Could not access sequence markers.');
       let added = 0, skipped = 0, collisions = 0, colorFailures = 0;
@@ -100,8 +118,8 @@
         const current = await active();
         if (String(current.project.guid) !== projectId || String(current.sequence.guid) !== seqId) throw Error('Active project or sequence changed.');
         const existing = await group.getMarkers();
-        if (find(existing, p.m.id)) { skipped++; continue; }
-        if (existing.some(m => Math.abs(m.getStart().seconds - p.seconds) < .000001)) { collisions++; continue; }
+        if (find(existing, p.m.id)) { skipped++; if (onResult) onResult(p.m, 'linked'); continue; }
+        if (existing.some(m => Math.abs(m.getStart().seconds - p.seconds) < .000001)) { collisions++; if (onResult) onResult(p.m, 'collision'); continue; }
         const beforeWrite = await active();
         if (String(beforeWrite.project.guid) !== projectId || String(beforeWrite.sequence.guid) !== seqId) throw Error('Active project or sequence changed.');
         let committed = false;
@@ -114,6 +132,7 @@
         added++;
         const created = find(await group.getMarkers(), p.m.id);
         if (!created) throw Error('Marker created but not found for verification.');
+        if (onResult) onResult(p.m, 'linked');
         const beforeColor = await active();
         if (String(beforeColor.project.guid) !== projectId || String(beforeColor.sequence.guid) !== seqId) throw Error('Active project or sequence changed.');
         try {
