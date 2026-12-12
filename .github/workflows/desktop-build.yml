@@ -6,8 +6,44 @@ on:
 permissions:
   contents: read
 jobs:
+  attach-verified-mac:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[attach-mac-beta9]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Attach verified macOS packages to beta.9
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.0-beta.9
+          run=48916787304
+          [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false ] || { echo 'Release must already be public.'; exit 1; }
+          [ "$(gh run view "$run" --json conclusion --jq .conclusion)" = success ] || { echo 'Build did not succeed.'; exit 1; }
+          release_sha=$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)
+          build_sha=$(gh run view "$run" --json headSha --jq .headSha)
+          [ "$(git rev-parse "$release_sha^{tree}")" = "$(git rev-parse "$build_sha^{tree}")" ] || { echo 'Release and build source trees differ.'; exit 1; }
+          files=(MarkerNote-1.0.0-beta.9-arm64.dmg MarkerNote-1.0.0-beta.9-arm64-mac.zip MarkerNote-1.0.0-beta.9.dmg MarkerNote-1.0.0-beta.9-mac.zip)
+          existing=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for file in "${files[@]}"; do if printf '%s\n' "$existing" | grep -Fxq "$file"; then echo "Asset already exists: $file"; exit 1; fi; done
+          mkdir -p mac-files
+          gh run download "$run" --name MarkerNote-macos-latest --dir mac-files
+          for file in "${files[@]}"; do test -s "mac-files/$file" || { echo "Missing: $file"; exit 1; }; done
+          [ "$(find mac-files -maxdepth 1 -type f | wc -l)" -eq 4 ] || { echo 'Unexpected macOS artifact contents.'; exit 1; }
+          unzip -tq mac-files/MarkerNote-1.0.0-beta.9-arm64-mac.zip
+          unzip -tq mac-files/MarkerNote-1.0.0-beta.9-mac.zip
+          sha256sum mac-files/*
+          paths=(); for file in "${files[@]}"; do paths+=("mac-files/$file"); done
+          gh release upload "$tag" "${paths[@]}"
+          gh release edit "$tag" --notes "Unsigned test builds for macOS (Apple silicon and Intel), Windows and Linux, plus a ZIP containing experimental Premiere CEP and UXP panels and their setup guide. Built from the beta.9 source. The macOS DMGs were verified and copied, and the ZIPs were extracted during the build. The Premiere panels are unsigned development prototypes; test on duplicate projects before use. macOS and Windows may show security warnings."
   prepare-draft:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[verify-mac-release]')
+    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[verify-mac-release]') && !contains(github.event.head_commit.message, '[attach-mac-beta9]'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
