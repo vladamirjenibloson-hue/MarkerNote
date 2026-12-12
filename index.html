@@ -1041,6 +1041,7 @@
   const THUMB = 14;
 
   let objectUrl = null;
+  let videoOpenVersion = 0;
   let offsetFrames = 0;
   let dialogMode = "new";
   let editingId = null;
@@ -1470,6 +1471,7 @@
   }
 
   async function chooseVideo(projectId) {
+    ++videoOpenVersion;
     if (window.markerNoteDesktop) {
       try {
         const file = await window.markerNoteDesktop.pickVideo();
@@ -1502,6 +1504,7 @@
   }
 
   async function openProject(project) {
+    ++videoOpenVersion;
     if (window.markerNoteDesktop) {
       const file = project.videoPath && await window.markerNoteDesktop.openVideo(project.videoPath);
       if (file) {
@@ -1724,6 +1727,7 @@
 
   function loadFile(file) {
     if (!file) return;
+    ++videoOpenVersion;
     if (state.projectId) saveProject(true);
     const existing = findProjectForFile(file);
     const project = existing || createProjectForFile(file);
@@ -3324,18 +3328,32 @@
   });
   window.addEventListener("drop", async (e) => {
     document.body.classList.remove("dragover");
-    const item = e.dataTransfer.items && e.dataTransfer.items[0];
-    const file = e.dataTransfer.files && e.dataTransfer.files[0];
-    // Invoke during the drop event, before the data transfer expires.
-    const handlePromise = item && item.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null);
-    if (file && window.markerNoteDesktop) {
-      toast(t("Use Open video to select a video in the desktop app."));
-    } else if (file) {
-      loadFile(file);
-      const id = state.projectId;
-      const handle = await handlePromise;
-      await videoHandle(id, handle && handle.kind === "file" ? handle : null);
+    const transfer = e.dataTransfer;
+    if (!transfer || !transfer.files || !transfer.files.length) return;
+    const file = transfer.files[0];
+    if (window.markerNoteDesktop) {
+      if (anyDialogOpen()) { toast(t("Close the dialog before opening a video.")); return; }
+      if (transfer.files.length !== 1) { toast(t("Please drop one video file at a time.")); return; }
+      const request = ++videoOpenVersion;
+      try {
+        // The preload captures the native file path during this drop event.
+        const promise = window.markerNoteDesktop.openDroppedVideo && window.markerNoteDesktop.openDroppedVideo();
+        const selected = promise && await promise;
+        if (request !== videoOpenVersion) return;
+        if (anyDialogOpen()) { toast(t("Close the dialog before opening a video.")); return; }
+        if (!selected) { toast(t("Could not open the dropped video. Please use Open video.")); return; }
+        loadFile(selected);
+      } catch (_) { if (request === videoOpenVersion) toast(t("Could not open the dropped video. Please use Open video.")); }
+      return;
     }
+    // Capture the browser handle before awaiting: DataTransfer may expire.
+    const item = transfer.items && transfer.items[0];
+    let handlePromise = Promise.resolve(null);
+    try { if (item && item.getAsFileSystemHandle) handlePromise = Promise.resolve(item.getAsFileSystemHandle()).catch(() => null); } catch (_) { /* fall back to a temporary File */ }
+    loadFile(file);
+    const id = state.projectId;
+    const handle = await handlePromise;
+    await videoHandle(id, handle && handle.kind === "file" ? handle : null);
   });
   document.addEventListener("dragleave", (e) => {
     if (e.target === document.documentElement) document.body.classList.remove("dragover");

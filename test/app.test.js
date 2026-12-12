@@ -551,3 +551,103 @@ test('annotation divider restores saved width on startup and ignores invalid sto
   w=setup(null, {'markernote:annotation-fields-width':'Infinity'}); await settle();
   assert.equal(w.document.querySelector('.marker-modal-content').style.getPropertyValue('--annotation-fields-width'),'340px'); w.close();
 });
+
+function dropFiles(w, files, items = []) {
+  const event = new w.Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files, items } });
+  w.document.body.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, true);
+}
+
+test('desktop drop opens and reopens the saved project, and failures leave it untouched', async () => {
+  const projects = new Map();
+  const video = { name: 'clip.mov', size: 123, lastModified: 44, path: '/Users/test/clip.mov', src: 'markernote://video/clip' };
+  let result = video, calls = 0;
+  const desktop = {
+    listProjects: async () => [...projects.values()],
+    saveProject: async p => { projects.set(p.id, structuredClone(p)); return structuredClone(p); },
+    deleteProject: async () => {}, pickVideo: async () => null, openVideo: async () => video,
+    openDroppedVideo: () => { calls++; return result instanceof Error ? Promise.reject(result) : Promise.resolve(result); }
+  };
+  const w = setup(desktop); await settle();
+  const d = w.document, file = new w.File(['data'], 'clip.mov', { type: 'video/quicktime' });
+  dropFiles(w, [file]); await settle();
+  assert.equal(calls, 1); assert.equal(d.getElementById('video').src, video.src);
+  assert.equal(projects.size, 1); assert.equal([...projects.values()][0].videoPath, video.path);
+  Object.defineProperty(d.getElementById('video'), 'readyState', { value: 4 });
+  Object.defineProperty(d.getElementById('video'), 'duration', { value: 100 });
+  d.getElementById('addBtn').click(); d.getElementById('mTitle').value = 'Keep this note'; d.getElementById('saveMarker').click();
+  d.getElementById('saveBtn').click(); await settle();
+  assert.equal([...projects.values()][0].markers.length, 1);
+  dropFiles(w, [file]); await settle();
+  assert.equal(projects.size, 1); assert.match(d.querySelector('.marker').textContent, /Keep this note/);
+  for (const failure of [null, new Error('IPC failure')]) {
+    result = failure; dropFiles(w, [file]); await settle();
+    assert.match(d.getElementById('toast').textContent, /Could not open the dropped video/);
+    assert.equal(d.getElementById('video').src, video.src);
+    assert.equal([...projects.values()][0].markers.length, 1);
+  }
+  const before = calls;
+  dropFiles(w, [file, file]); assert.match(d.getElementById('toast').textContent, /one video/);
+  d.getElementById('projectsBtn').click(); dropFiles(w, [file]);
+  assert.match(d.getElementById('toast').textContent, /Close the dialog/); assert.equal(calls, before);
+  w.close();
+});
+
+test('a slow desktop drop cannot override a newer drop', async () => {
+  const projects = new Map(); let resolveFirst, count = 0;
+  const video = name => ({ name: name + '.mp4', size: 10, lastModified: 1, path: '/' + name + '.mp4', src: 'markernote://video/' + name });
+  const desktop = { listProjects: async () => [...projects.values()], saveProject: async p => { projects.set(p.id, structuredClone(p)); return p; },
+    openDroppedVideo: () => ++count === 1 ? new Promise(r => { resolveFirst = r; }) : Promise.resolve(video('new')) };
+  const w = setup(desktop); await settle();
+  const file = new w.File(['x'], 'clip.mp4', { type: 'video/mp4' });
+  dropFiles(w, [file]); dropFiles(w, [file]); await settle();
+  resolveFirst(video('old')); await settle();
+  assert.equal(w.document.getElementById('video').src, 'markernote://video/new');
+  assert.equal(projects.size, 1); w.close();
+});
+
+test('a pending desktop drop does not replace a project while a dialog is open', async () => {
+  const projects = new Map(); let finish;
+  const desktop = { listProjects: async () => [], saveProject: async p => { projects.set(p.id, p); return p; },
+    openDroppedVideo: () => new Promise(r => { finish = r; }) };
+  const w = setup(desktop); await settle();
+  dropFiles(w, [new w.File(['x'], 'clip.mp4')]);
+  w.document.getElementById('projectsBtn').click();
+  finish({ name: 'clip.mp4', size: 1, lastModified: 1, path: '/clip.mp4', src: 'markernote://video/clip' });
+  await settle();
+  assert.equal(projects.size, 0);
+  assert.match(w.document.getElementById('toast').textContent, /Close the dialog/);
+  w.close();
+});
+
+test('browser drop captures a file handle during the event and restores the project', async () => {
+  const w = setup(); await settle();
+  const file = new w.File(['video'], 'browser.mp4', { type: 'video/mp4', lastModified: 44 });
+  let captured = false;
+  // Real browser file handles are structured-cloneable; this mock preserves the
+  // handle object (which fake-indexeddb cannot clone because it has methods).
+  const handles = new Map();
+  w.indexedDB = { open() {
+    const req = {};
+    const db = { close() {}, transaction() {
+      const tx = {};
+      tx.objectStore = () => ({
+        get(key) { const r = {}; setTimeout(() => { r.result = handles.get(key); r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; },
+        put(value, key) { handles.set(key, value); const r = {}; setTimeout(() => { r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; },
+        delete(key) { handles.delete(key); const r = {}; setTimeout(() => { r.onsuccess?.(); tx.oncomplete?.(); }, 0); return r; }
+      });
+      return tx;
+    } };
+    setTimeout(() => { req.result = db; req.onsuccess?.(); }, 0); return req;
+  } };
+  const handle = { kind: 'file', queryPermission: async () => 'granted', getFile: async () => file };
+  dropFiles(w, [file], [{ getAsFileSystemHandle() { captured = true; return Promise.resolve(handle); } }]);
+  assert.equal(captured, true); await settle();
+  assert.match(w.document.getElementById('fileName').textContent, /browser.mp4/);
+  w.confirm = () => { throw new Error('should not need relink'); };
+  w.document.getElementById('projectsBtn').click(); w.document.querySelector('.project-actions button').click(); await settle();
+  assert.match(w.document.getElementById('fileName').textContent, /browser.mp4/);
+  assert.equal(Object.keys(JSON.parse(w.localStorage.getItem('markernote:v2:projects'))).length, 1);
+  w.close();
+});
