@@ -20,6 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'status=$?; echo "::error::Transfer failed at line $LINENO: $BASH_COMMAND (status $status)"' ERR
           tag=v1.0.0-beta.10
           run=48957130851
           sha=1f28ce106a671b868021d240d877163e793d4092
