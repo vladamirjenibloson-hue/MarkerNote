@@ -6,44 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  attach-beta10-builds:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[attach-beta10-builds]')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Verify and attach beta.10 packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          trap 'status=$?; echo "::error::Transfer failed at line $LINENO: $BASH_COMMAND (status $status)"' ERR
-          tag=v1.0.0-beta.10
-          run=48957130851
-          sha=1f28ce106a671b868021d240d877163e793d4092
-          [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]
-          [ "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$sha" ]
-          [ "$(gh run view "$run" --json conclusion --jq .conclusion)" = success ]
-          [ "$(gh run view "$run" --json headSha --jq .headSha)" = "$sha" ]
-          mkdir -p release-assets
-          for artifact in MarkerNote-macos-latest MarkerNote-windows-latest MarkerNote-ubuntu-latest MarkerNote-Premiere-extensions; do
-            gh run download "$run" --name "$artifact" --dir release-assets
-          done
-          echo "::notice::Downloaded files: $(find release-assets -type f -printf '%f, ')"
-          files=(MarkerNote-1.0.0-beta.10-arm64.dmg MarkerNote-1.0.0-beta.10-arm64-mac.zip MarkerNote-1.0.0-beta.10.dmg MarkerNote-1.0.0-beta.10-mac.zip MarkerNote-1.0.0-beta.10.AppImage "MarkerNote 1.0.0-beta.10.exe" "MarkerNote Setup 1.0.0-beta.10.exe" MarkerNote-Premiere-extensions-1.0.0-beta.10.zip)
-          for file in "${files[@]}"; do test -s "release-assets/$file" || { echo "::error::Missing: $file"; exit 1; }; done
-          [ "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}" ] || { echo '::error::Unexpected artifact contents.'; find release-assets -type f; exit 1; }
-          unzip -tq release-assets/MarkerNote-1.0.0-beta.10-arm64-mac.zip
-          unzip -tq release-assets/MarkerNote-1.0.0-beta.10-mac.zip
-          unzip -tq release-assets/MarkerNote-Premiere-extensions-1.0.0-beta.10.zip
-          sha256sum release-assets/*
-          paths=(); for file in "${files[@]}"; do paths+=("release-assets/$file"); done
-          gh release upload "$tag" "${paths[@]}"
   prepare-draft:
-    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[verify-mac-release]') && !contains(github.event.head_commit.message, '[attach-beta10-builds]'))
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[verify-mac-release]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
