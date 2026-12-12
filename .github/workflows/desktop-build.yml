@@ -32,9 +32,10 @@ jobs:
           for artifact in MarkerNote-macos-latest MarkerNote-windows-latest MarkerNote-ubuntu-latest MarkerNote-Premiere-extensions; do
             gh run download "$run" --name "$artifact" --dir release-assets
           done
+          echo "::notice::Downloaded files: $(find release-assets -type f -printf '%f, ')"
           files=(MarkerNote-1.0.0-beta.10-arm64.dmg MarkerNote-1.0.0-beta.10-arm64-mac.zip MarkerNote-1.0.0-beta.10.dmg MarkerNote-1.0.0-beta.10-mac.zip MarkerNote-1.0.0-beta.10.AppImage MarkerNote.1.0.0-beta.10.exe MarkerNote.Setup.1.0.0-beta.10.exe MarkerNote-Premiere-extensions-1.0.0-beta.10.zip)
-          for file in "${files[@]}"; do test -s "release-assets/$file" || { echo "Missing: $file"; exit 1; }; done
-          [ "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}" ] || { echo 'Unexpected artifact contents.'; find release-assets -type f; exit 1; }
+          for file in "${files[@]}"; do test -s "release-assets/$file" || { echo "::error::Missing: $file"; exit 1; }; done
+          [ "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}" ] || { echo '::error::Unexpected artifact contents.'; find release-assets -type f; exit 1; }
           unzip -tq release-assets/MarkerNote-1.0.0-beta.10-arm64-mac.zip
           unzip -tq release-assets/MarkerNote-1.0.0-beta.10-mac.zip
           unzip -tq release-assets/MarkerNote-Premiere-extensions-1.0.0-beta.10.zip
